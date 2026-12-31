@@ -20,10 +20,12 @@ public class StatusTextTests
     public void SaysHowTheListLoaded(int friends, long milliseconds, string expected) => Assert.Equal(expected, StatusText.Loaded(friends, milliseconds));
 
     [Theory]
-    [InlineData(23, 94, 199, "23 / 94, about 4 min left")]
-    [InlineData(80, 94, 39, "80 / 94, less than a minute left")]
-    public void SaysHowFarTheCheckIs(int done, int total, int secondsLeft, string expected) =>
-        Assert.Equal(expected, StatusText.Progress(done, total, TimeSpan.FromSeconds(secondsLeft)));
+    [InlineData(23, 94, 199, false, "23 / 94, about 3:19 left")]
+    [InlineData(80, 94, 9, false, "80 / 94, about 0:09 left")]
+    [InlineData(93, 94, 0, false, "93 / 94, almost done")]
+    [InlineData(10, 94, 260, true, "10 / 94, about 4:20 left, the server is slow")]
+    public void SaysHowFarTheCheckIs(int done, int total, int secondsLeft, bool isSlow, string expected) =>
+        Assert.Equal(expected, StatusText.Progress(done, total, secondsLeft, isSlow));
 
     [Theory]
     [InlineData(94, 0, "Checked 94 of 94.")]
