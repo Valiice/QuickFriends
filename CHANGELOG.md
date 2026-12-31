@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2 (2026-12-31)
+- New: Friends named in chat, or by plugins like GoodFriend, are checked right away.
+- New: Checking other worlds shows a live countdown.
+- Improved: Checking other worlds is about three times faster.
+- Improved: Your friends show right away when you open the window.
+- Improved: The window opens without a stutter.
+- Improved: Changing a setting no longer causes a small stutter.
+- Fixed: Game windows no longer open hidden behind QuickFriends when there is room beside it.
+
 ## 1.0.1 (2026-12-31)
 - New: Friends show their level next to their job.
 - Improved: Cleaner, more consistent layout.
