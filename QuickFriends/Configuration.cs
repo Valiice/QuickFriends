@@ -2,14 +2,22 @@ using System.Numerics;
 using Dalamud.Configuration;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Plugin;
+using Newtonsoft.Json;
 using QuickFriends.Core;
 
 namespace QuickFriends;
 
 public class Configuration : IPluginConfiguration
 {
-    private readonly BackgroundSaver<Configuration> saver = new(
-        snapshot => Services.PluginInterface.SavePluginConfig(snapshot),
+    // The format of SavePluginConfig, which can only serialize and write in one go.
+    private static readonly JsonSerializerSettings Format = new()
+    {
+        TypeNameAssemblyFormatHandling = TypeNameAssemblyFormatHandling.Simple,
+        TypeNameHandling = TypeNameHandling.Objects,
+    };
+
+    private readonly BackgroundSaver saver = new(
+        json => Services.FileStorage.WriteAllTextAsync(Services.PluginInterface.ConfigFile.FullName, json).GetAwaiter().GetResult(),
         e => Diagnostics.Error(e, "saving the settings"));
 
     public int Version { get; set; } = 1;
@@ -49,16 +57,7 @@ public class Configuration : IPluginConfiguration
     public static Configuration Load(IDalamudPluginInterface pluginInterface) =>
         pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
 
-    public void Save() => this.saver.Save(this.Snapshot());
+    public void Save() => this.saver.Save(JsonConvert.SerializeObject(this, Formatting.Indented, Format));
 
     public void FinishSaving() => this.saver.Finish();
-
-    private Configuration Snapshot()
-    {
-        var snapshot = (Configuration)this.MemberwiseClone();
-        snapshot.FriendCounts = new(this.FriendCounts);
-        snapshot.Notes = new(this.Notes);
-        snapshot.Colors = new(this.Colors);
-        return snapshot;
-    }
 }

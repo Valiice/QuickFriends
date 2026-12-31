@@ -22,4 +22,5 @@ internal sealed class Services
     [PluginService] public static IGameInteropProvider GameInterop { get; private set; } = null!;
     [PluginService] public static IPluginLog Log { get; private set; } = null!;
     [PluginService] public static ITextureProvider TextureProvider { get; private set; } = null!;
+    [PluginService] public static IReliableFileStorage FileStorage { get; private set; } = null!;
 }

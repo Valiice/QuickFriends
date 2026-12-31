@@ -12,9 +12,9 @@ public sealed class BackgroundSaverTests : IDisposable
     private readonly ManualResetEventSlim disk = new();
     private readonly ConcurrentQueue<string> written = [];
     private readonly ConcurrentQueue<Exception> errors = [];
-    private readonly BackgroundSaver<string> saver;
+    private readonly BackgroundSaver saver;
 
-    public BackgroundSaverTests() => this.saver = new BackgroundSaver<string>(this.Write, this.errors.Enqueue);
+    public BackgroundSaverTests() => this.saver = new BackgroundSaver(this.Write, this.errors.Enqueue);
 
     public void Dispose() => this.disk.Set();
 

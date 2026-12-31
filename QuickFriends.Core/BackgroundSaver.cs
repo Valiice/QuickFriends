@@ -1,14 +1,13 @@
 namespace QuickFriends.Core;
 
-public sealed class BackgroundSaver<T>(Action<T> write, Action<Exception> failed)
-    where T : class
+public sealed class BackgroundSaver(Action<string> write, Action<Exception> failed)
 {
     private readonly Lock gate = new();
-    private T? newest;
+    private string? newest;
     private Task writing = Task.CompletedTask;
     private bool finished;
 
-    public void Save(T snapshot)
+    public void Save(string snapshot)
     {
         lock (this.gate)
         {
