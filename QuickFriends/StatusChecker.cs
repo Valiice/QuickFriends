@@ -42,6 +42,10 @@ public sealed unsafe class StatusChecker : IDisposable
 
     public StatusSchedule Schedule { get; } = new();
 
+    public int SecondsLeft => (int)Math.Ceiling(this.Schedule.Remaining(this.clock.Elapsed).TotalSeconds);
+
+    public bool IsSlow => this.Schedule.IsSlow(this.clock.Elapsed);
+
     public void Start()
     {
         var wasWaiting = this.waiting is not null;

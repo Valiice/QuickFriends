@@ -41,14 +41,89 @@ public class GroupScheduleTests
     public void ProgressFollowsTheAnswers()
     {
         this.schedule.StartGroups(Away(1, 20), gameIsAsking: false);
-        Assert.Equal(TimeSpan.FromSeconds(20), this.schedule.Remaining);
         this.Answer(this.schedule.NextGroup(NothingQueued, Ready, At(0)));
 
         Assert.Equal(10, this.schedule.Done);
-        Assert.Equal(TimeSpan.FromSeconds(10), this.schedule.Remaining);
         this.Answer(this.schedule.NextGroup(NothingQueued, Ready, At(10)));
         Assert.False(this.schedule.Running);
         Assert.Equal(0, this.schedule.Unanswered);
+    }
+
+    [Fact]
+    public void TheTimeLeftCountsDownBetweenGroups()
+    {
+        this.schedule.StartGroups(Away(1, 30), gameIsAsking: false);
+        this.Answer(this.schedule.NextGroup(NothingQueued, Ready, At(0)));
+        Assert.Equal(At(20), this.schedule.Remaining(At(0)));
+
+        this.schedule.NextGroup(NothingQueued, free: 0, At(0));
+        Assert.Equal(At(20), this.schedule.Remaining(At(0)));
+        Assert.Equal(At(16), this.schedule.Remaining(At(4)));
+        Assert.False(this.schedule.IsSlow(At(4)));
+    }
+
+    [Fact]
+    public void TheTimeLeftFollowsGroupsThatTakeLonger()
+    {
+        this.schedule.StartGroups(Away(1, 40), gameIsAsking: false);
+        this.Answer(this.schedule.NextGroup(NothingQueued, Ready, At(0)));
+        this.schedule.NextGroup(NothingQueued, free: 0, At(0));
+        this.Answer(this.schedule.NextGroup(NothingQueued, Ready, At(18)));
+        this.schedule.NextGroup(NothingQueued, free: 0, At(18));
+
+        Assert.True(this.schedule.Remaining(At(18)) > At(20));
+    }
+
+    [Fact]
+    public void ALateAnswerShowsTheTimeItTakesOneByOneUntilAnswersComeBack()
+    {
+        this.schedule.StartGroups(Away(1, 40), gameIsAsking: false);
+        var queued = this.schedule.NextGroup(NothingQueued, Ready, At(0)).ToHashSet();
+        Assert.Equal(At(30), this.schedule.Remaining(At(0)));
+
+        this.schedule.NextGroup(queued, free: 0, At(4));
+        Assert.True(this.schedule.IsSlow(At(4)));
+        Assert.Equal(At(26 + (40 * 2.8)), this.schedule.Remaining(At(4)));
+
+        this.Answer(queued);
+        this.schedule.NextGroup(NothingQueued, free: 0, At(5));
+        Assert.False(this.schedule.IsSlow(At(5)));
+        Assert.InRange(this.schedule.Remaining(At(5)), At(25), At(35));
+    }
+
+    [Fact]
+    public void TheTimeLeftStaysLongAfterGroupsFail()
+    {
+        this.schedule.StartGroups(Away(1, 40), gameIsAsking: false);
+        for (var time = 0; time <= 30; time += 10)
+            this.schedule.NextGroup(NothingQueued, Ready, At(time));
+        this.schedule.Next(At(30));
+
+        Assert.False(this.schedule.InGroups);
+        Assert.Equal(At(39 * 2.8), this.schedule.Remaining(At(30)));
+    }
+
+    [Fact]
+    public void ANewStartRightAfterStopIsNotCalledSlow()
+    {
+        this.schedule.StartGroups(Away(1, 20), gameIsAsking: false);
+        this.schedule.NextGroup(NothingQueued, Ready, At(0));
+        this.schedule.Stop();
+        this.schedule.StartGroups(Away(1, 20), gameIsAsking: false);
+        this.schedule.NextGroup(NothingQueued, free: 0, At(1));
+
+        Assert.False(this.schedule.IsSlow(At(9)));
+        Assert.Equal(At(11), this.schedule.Remaining(At(9)));
+    }
+
+    [Fact]
+    public void WaitingForTheGamesOwnGroupIsNotCalledSlow()
+    {
+        this.schedule.StartGroups([Unknown(1), Unknown(2)], gameIsAsking: true);
+        this.schedule.NextGroup(new HashSet<ulong> { 1, 2 }, free: 0, At(0));
+
+        Assert.False(this.schedule.IsSlow(At(10)));
+        Assert.Equal(At(4), this.schedule.Remaining(At(6)));
     }
 
     [Fact]
@@ -155,7 +230,7 @@ public class GroupScheduleTests
 
     private static FriendStatus Unknown(ulong id) => new(id, Online: false, OtherWorld: true, Pending: false, Known: false);
 
-    private static TimeSpan At(int seconds) => TimeSpan.FromSeconds(seconds);
+    private static TimeSpan At(double seconds) => TimeSpan.FromMilliseconds(Math.Round(seconds * 1000));
 
     private void Answer(IEnumerable<ulong> ids)
     {

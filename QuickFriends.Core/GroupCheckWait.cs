@@ -19,5 +19,7 @@ public sealed class GroupCheckWait
         return queued > 0 && now - this.lastProgress < StallTime;
     }
 
+    public TimeSpan Left(TimeSpan now) => this.lastProgress + StallTime - now;
+
     public void Reset() => this.fewestUnanswered = null;
 }

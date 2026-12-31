@@ -21,10 +21,15 @@ public sealed class StatusSchedule
     private readonly List<ulong> inGroup = [];
     private readonly List<ulong> missed = [];
     private readonly GroupCheckWait groupWait = new();
+    private readonly AnswerPace groupPace = new(GroupPace);
+    private readonly AnswerPace singlePace = new(Pace);
     private readonly HashSet<ulong> retried = [];
     private readonly Dictionary<ulong, TimeSpan> noNews = [];
     private ulong? open;
     private bool openIsUrgent;
+    private bool groupsBegan;
+    private bool singlesBegan;
+    private bool groupAnswered;
     private TimeSpan openSince;
     private TimeSpan? lastAnsweredAt;
 
@@ -38,16 +43,21 @@ public sealed class StatusSchedule
 
     public bool InGroups { get; private set; }
 
-    public TimeSpan Remaining
+    private int Left => this.urgent.Count + this.waiting.Count + this.inGroup.Count + this.missed.Count + (this.open is null ? 0 : 1);
+
+    public TimeSpan Remaining(TimeSpan now)
     {
-        get
-        {
-            var inGroups = this.InGroups ? this.waiting.Count + this.inGroup.Count : 0;
-            return (GroupPace * Math.Ceiling((double)inGroups / GroupSize)) + (Pace * (this.Left - inGroups));
-        }
+        if (!this.InGroups)
+            return this.singlePace.Left(this.urgent.Count + this.waiting.Count, now);
+
+        var grouped = this.waiting.Count + this.inGroup.Count;
+        var oneByOne = Pace * (this.urgent.Count + this.missed.Count);
+        return oneByOne + (this.IsSlow(now)
+            ? this.groupWait.Left(now) + (Pace * grouped)
+            : this.groupPace.Left(GroupsLeft(grouped) + (this.groupAnswered && grouped > 0 ? 1 : 0), now));
     }
 
-    private int Left => this.urgent.Count + this.waiting.Count + this.inGroup.Count + this.missed.Count + (this.open is null ? 0 : 1);
+    public bool IsSlow(TimeSpan now) => this.InGroups && !this.groupAnswered && this.groupPace.IsLate(now);
 
     public void Start(IEnumerable<FriendStatus> friends) =>
         this.Fill(friends.Where(f => f.OtherWorld || !f.Known).OrderBy(f => f.Known).ThenByDescending(f => f.Online));
@@ -73,6 +83,9 @@ public sealed class StatusSchedule
         this.missed.Clear();
         this.groupWait.Reset();
         this.InGroups = false;
+        this.groupsBegan = false;
+        this.singlesBegan = false;
+        this.groupAnswered = false;
         this.retried.Clear();
         this.open = null;
         this.Total = 0;
@@ -90,6 +103,13 @@ public sealed class StatusSchedule
         if (!this.InGroups)
             return [];
 
+        if (!this.groupsBegan)
+            this.groupPace.Begin(now, answerIsDue: queued.Count == 0);
+        this.groupsBegan = true;
+        if (this.groupAnswered)
+            this.groupPace.Step(now);
+        this.groupAnswered = false;
+
         this.missed.AddRange(this.inGroup.Where(id => !queued.Contains(id)));
         this.inGroup.RemoveAll(id => !queued.Contains(id));
         this.inGroup.AddRange(this.waiting.Where(queued.Contains));
@@ -105,6 +125,8 @@ public sealed class StatusSchedule
         var next = this.waiting.Take(free).ToList();
         this.waiting.RemoveRange(0, next.Count);
         this.inGroup.AddRange(next);
+        if (next.Count > 0)
+            this.groupPace.Ask(now);
         return next;
     }
 
@@ -120,6 +142,8 @@ public sealed class StatusSchedule
         this.open = next[0];
         next.RemoveAt(0);
         this.openSince = now;
+        if (!this.InGroups)
+            this.StepOneByOne(now);
         return this.open;
     }
 
@@ -147,7 +171,11 @@ public sealed class StatusSchedule
         if (this.open != contentId)
         {
             if (this.TakeOut(contentId) || this.urgent.Remove(contentId))
+            {
                 this.noNews.Remove(contentId);
+                this.groupAnswered = true;
+            }
+
             return;
         }
 
@@ -159,10 +187,20 @@ public sealed class StatusSchedule
             this.noNews[contentId] = this.openSince;
     }
 
+    private static int GroupsLeft(int friends) => (friends + GroupSize - 1) / GroupSize;
+
     private TimeSpan WaitForOne(TimeSpan now)
     {
         var due = this.open is null ? this.lastAnsweredAt + Pace : this.openSince + ReplyTimeout;
         return due > now ? due.Value - now : TimeSpan.Zero;
+    }
+
+    private void StepOneByOne(TimeSpan now)
+    {
+        if (!this.singlesBegan)
+            this.singlePace.Begin(now, answerIsDue: true);
+        this.singlesBegan = true;
+        this.singlePace.Step(now);
     }
 
     private bool TakeOut(ulong contentId) =>
