@@ -29,6 +29,13 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
 
     public void SaveEdits() => this.editor.Save();
 
+    public void Refresh()
+    {
+        // Asking for the list empties the game's own copy, so read that first.
+        store.Update();
+        PageLoader.Refresh();
+    }
+
     public void Draw()
     {
         store.Update();
