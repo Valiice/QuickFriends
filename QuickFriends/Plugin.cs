@@ -28,6 +28,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly ListReplacer? replacer;
     private PageLoader? loader;
     private StatusChecker? checker;
+    private ChatWatcher? chat;
     private bool disposed;
 
     public Plugin(IDalamudPluginInterface pluginInterface)
@@ -109,6 +110,7 @@ public sealed partial class Plugin : IDalamudPlugin
             this.checker = new StatusChecker(this.config);
             this.loader.Started += this.CheckInGroups;
             this.loader.Loaded += this.CheckUnknownSoon;
+            this.chat = new ChatWatcher(this.config, this.CheckHeard);
         }
         catch (Exception e)
         {
@@ -122,6 +124,7 @@ public sealed partial class Plugin : IDalamudPlugin
         this.disposed = true;
         this.gameMenu.Close();
         this.menuSource.Dispose();
+        this.chat?.Dispose();
         this.checker?.Dispose();
         this.loader?.Dispose();
     }
@@ -168,6 +171,7 @@ public sealed partial class Plugin : IDalamudPlugin
         this.store.Clear();
         this.party.Clear();
         this.search.Clear();
+        this.chat?.Clear();
     }
 
     private void ShowGameList()
@@ -185,9 +189,19 @@ public sealed partial class Plugin : IDalamudPlugin
     // The game marks the list as ready only after the last page is handled.
     private void CheckUnknownSoon() => Services.Framework.RunOnTick(() =>
     {
-        if (!this.disposed && this.mainWindow.IsOpen)
-            this.checker?.StartUnknown();
+        if (this.disposed || !this.mainWindow.IsOpen)
+            return;
+        this.CheckHeard();
+        this.checker?.StartUnknown();
     });
+
+    private void CheckHeard()
+    {
+        if (!this.mainWindow.IsOpen || this.chat is null)
+            return;
+        foreach (var friend in this.chat.TakeDue())
+            this.checker?.Ask(friend);
+    }
 
     // Switching to the game's list closes this window a moment before that list opens.
     private void StopChecksWhenUnseen() => Services.Framework.RunOnTick(this.StopChecksIfUnseen, HandoverTime);

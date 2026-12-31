@@ -199,6 +199,22 @@ public class StatusScheduleTests
     }
 
     [Fact]
+    public void KnowsWhetherAFriendYouAskedAboutIsStillOpen()
+    {
+        this.schedule.Start([Away(1)]);
+        this.schedule.Next(At(10));
+        Assert.False(this.schedule.IsAskingAnyone);
+
+        this.schedule.Ask(7);
+        Assert.True(this.schedule.IsAskingAnyone);
+        this.schedule.Reply(1);
+        this.schedule.Next(At(12.8));
+        Assert.True(this.schedule.IsAskingAnyone);
+        this.schedule.Reply(7);
+        Assert.False(this.schedule.IsAskingAnyone);
+    }
+
+    [Fact]
     public void AFriendYouAskedAboutIsRetriedBeforeTheRest()
     {
         this.schedule.Start([Away(1), Away(2)]);

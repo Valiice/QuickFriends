@@ -30,7 +30,7 @@ The key you already use for the game's Social window (O unless you changed it) o
 
 - **Find someone** by typing part of their name or your note. You can also filter by group and sort by name, world, location, job and more.
 - **See where they are.** Friends on your world show their location. Friends online on another world show the violet flower and the world name.
-- **"Status unknown"** means the game has not been told yet. QuickFriends asks the server about these friends when you open the list, one every 3 seconds. The first time after you log in, the game does it itself, ten every 10 seconds.
+- **"Status unknown"** means the game has not been told yet. QuickFriends asks the server about these friends when you open the list, one every 3 seconds. The first time after you log in, the game does it itself, ten every 10 seconds. A friend who sends you a tell, or whom a plugin like GoodFriend names in chat, is checked too, right away if QuickFriends is open and otherwise when you open it.
 - **Check one friend** with the round arrow at the end of their row. **Check other worlds** at the bottom checks everyone who is not on your world, ten every 10 seconds. Friends who do not answer are asked again one by one.
 - **Click a friend** to write a note, pick a name color or open their Lodestone page.
 - **Right click a friend** for the game's own menu, with the same entries your other plugins add there.

@@ -36,6 +36,8 @@ public sealed class StatusSchedule
 
     public bool Running => this.Left > 0;
 
+    public bool IsAskingAnyone => this.urgent.Count > 0 || (this.openIsUrgent && this.open is not null);
+
     public bool InGroups { get; private set; }
 
     public TimeSpan Remaining
