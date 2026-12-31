@@ -130,6 +130,23 @@ public class StatusScheduleTests
     }
 
     [Fact]
+    public void FriendsInAGroupAreCheckedFirst()
+    {
+        FriendStatus unknown = new(1, false, false, false, Known: false);
+        FriendStatus grouped = new(2, false, true, false, Grouped: true);
+        FriendStatus groupedUnknown = new(3, false, false, false, Known: false, Grouped: true);
+
+        this.schedule.Start([unknown, grouped, groupedUnknown]);
+        Assert.Equal(3ul, this.schedule.Next(TimeSpan.Zero));
+
+        this.schedule.StartGroups([unknown, grouped, groupedUnknown], gameIsAsking: false);
+        Assert.Equal([3ul, 2, 1], this.schedule.NextGroup(new HashSet<ulong>(), StatusSchedule.GroupSize, TimeSpan.Zero));
+
+        this.schedule.StartUnknown([unknown, groupedUnknown], TimeSpan.FromMinutes(1));
+        Assert.Equal(3ul, this.schedule.Next(TimeSpan.FromMinutes(1)));
+    }
+
+    [Fact]
     public void AnAutomaticCheckAsksOnlyAboutUnknownFriends()
     {
         this.schedule.StartUnknown([Away(1), Away(2, online: true), Unknown(3), Unknown(4) with { OtherWorld = false }, Unknown(5) with { Pending = true }], At(10));

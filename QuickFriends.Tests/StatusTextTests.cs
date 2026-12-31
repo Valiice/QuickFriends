@@ -31,4 +31,17 @@ public class StatusTextTests
     [InlineData(94, 0, "Checked 94 of 94.")]
     [InlineData(94, 2, "Checked 92 of 94. The rest did not answer.")]
     public void SaysHowTheCheckEnded(int total, int unanswered, string expected) => Assert.Equal(expected, StatusText.Finished(total, unanswered));
+
+    [Theory]
+    [InlineData(-5, "Offline, just now")]
+    [InlineData(59, "Offline, just now")]
+    [InlineData(60, "Offline, 1 minute ago")]
+    [InlineData(3599, "Offline, 59 minutes ago")]
+    [InlineData(3600, "Offline, 1 hour ago")]
+    [InlineData(86399, "Offline, 23 hours ago")]
+    [InlineData(86400, "Offline, 1 day ago")]
+    [InlineData(59 * 86400, "Offline, 59 days ago")]
+    [InlineData(60 * 86400, "Offline, 2 months ago")]
+    public void TellsHowLongAgoAFriendWasSeen(int seconds, string expected) =>
+        Assert.Equal(expected, StatusText.LastSeen(TimeSpan.FromSeconds(seconds)));
 }

@@ -38,6 +38,14 @@ public class Configuration : IPluginConfiguration
 
     public bool OnlineFirst { get; set; } = true;
 
+    public bool GroupsFirst { get; set; }
+
+    public bool ShowLastSeen { get; set; } = true;
+
+    public bool CheckInBackground { get; set; }
+
+    public Dictionary<ulong, long> SeenOnline { get; set; } = [];
+
     public bool ReplaceGameList { get; set; } = true;
 
     public bool ExtrasInGameList { get; set; } = true;

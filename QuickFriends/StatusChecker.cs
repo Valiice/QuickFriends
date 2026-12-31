@@ -19,6 +19,7 @@ public sealed unsafe class StatusChecker : IDisposable
     private static readonly TimeSpan PauseAfterLogout = TimeSpan.FromSeconds(10);
 
     private readonly Configuration config;
+    private readonly SeenFriends seen;
     private readonly GroupCheck groupCheck = new();
     private readonly GroupCheckWait groupWait = new();
     private readonly Hook<StatusReplyDelegate> replyHook;
@@ -29,9 +30,10 @@ public sealed unsafe class StatusChecker : IDisposable
     private string lastWait = string.Empty;
     private TimeSpan? loggedOutAt;
 
-    public StatusChecker(Configuration config)
+    public StatusChecker(Configuration config, SeenFriends seen)
     {
         this.config = config;
+        this.seen = seen;
         var table = (nint*)InfoProxyFriendList.Instance()->VirtualTable;
         this.replyHook = Services.GameInterop.HookFromAddress<StatusReplyDelegate>(table[StatusReplySlot], this.OnReply);
         Services.ClientState.Logout += this.OnLogout;
@@ -59,6 +61,12 @@ public sealed unsafe class StatusChecker : IDisposable
             this.Schedule.Start(friends);
         this.isFullCheck = true;
         this.Begin();
+    }
+
+    public void StartIfIdle()
+    {
+        if (!this.Schedule.Running)
+            this.Start();
     }
 
     public bool StartGroupCheck() => this.config.CheckUnknown && this.groupCheck.StartOncePerLogin();
@@ -133,7 +141,8 @@ public sealed unsafe class StatusChecker : IDisposable
                 friend.IsOtherServer,
                 !FriendStore.IsAccepted(friend),
                 IsKnown(friend),
-                friend.Index != null && *((byte*)friend.Index + AnsweredOffset) != 0));
+                friend.Index != null && *((byte*)friend.Index + AnsweredOffset) != 0,
+                FriendStore.IsGrouped(friend)));
         }
 
         return friends;
@@ -181,6 +190,7 @@ public sealed unsafe class StatusChecker : IDisposable
     {
         Cancel(ref this.waiting);
         this.waiting = new CancellationTokenSource();
+        this.replyHook.Enable();
         Services.Framework.RunOnTick(this.LookAgain, LookAgainTime, cancellationToken: this.waiting.Token);
     }
 
@@ -227,6 +237,7 @@ public sealed unsafe class StatusChecker : IDisposable
 
         this.replyHook.Disable();
         Diagnostics.Event($"check finished, {this.Schedule.Unanswered} of {this.Schedule.Total} did not answer");
+        this.seen.Save();
     }
 
     private void SendGroup()
@@ -254,6 +265,8 @@ public sealed unsafe class StatusChecker : IDisposable
 
         var friend = list->GetEntryByContentId(contentId);
         this.Schedule.Reply(contentId, friend != null && IsKnown(*friend));
+        if (friend != null)
+            this.seen.SeeIfOnline(*friend);
         if (before is not null)
             Diagnostics.Event($"reply, {this.Schedule.Done} of {this.Schedule.Total} done, was {before}, now {Describe(contentId)}");
     }

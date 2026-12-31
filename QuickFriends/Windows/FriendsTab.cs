@@ -95,6 +95,14 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
             changed = true;
         }
 
+        ImGui.SameLine();
+        var groupsFirst = filter.GroupsFirst;
+        if (Theme.Checkbox("Groups first", ref groupsFirst))
+        {
+            filter.GroupsFirst = groupsFirst;
+            changed = true;
+        }
+
         if (changed)
             store.FilterChanged();
         ImGui.SameLine();

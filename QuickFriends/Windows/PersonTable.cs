@@ -58,6 +58,7 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<Pe
     private const string MenuHint = "Click for more options.";
     private const string EditHint = "Click for note, color and Lodestone.\nRight click for more options.";
 
+    private readonly CachedText<long> seenText = new(seen => $"Last seen by QuickFriends: {DateTimeOffset.FromUnixTimeSeconds(seen).LocalDateTime:g}");
     private bool scrolls;
 
     public PersonRow? Clicked { get; private set; }
@@ -195,7 +196,9 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<Pe
             ImGui.SameLine(0, FlowerGap * ImGuiHelpers.GlobalScale);
         }
 
-        ImGui.TextColored(person.Online ? Theme.Bright : Theme.Muted, person.Place);
+        ImGui.TextColored(person.Online ? Theme.Bright : Theme.Muted, person.LastSeen.Length > 0 ? person.LastSeen : person.Place);
+        if (person.SeenAt > 0 && ImGui.IsItemHovered())
+            ImGui.SetTooltip(this.seenText.For(person.SeenAt));
     }
 
     private void DrawClickArea(PersonRow person)
@@ -235,6 +238,13 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<Pe
         using (ImRaii.Tooltip())
         {
             ImGui.TextColored(Theme.Muted, person.HomeWorld);
+            if (person.OldNames.Length > 0)
+            {
+                ImGui.TextUnformatted("Used to be called");
+                ImGui.SameLine();
+                ImGui.TextUnformatted(person.OldNames);
+            }
+
             if (person.Note.Length > 0)
                 ImGui.TextUnformatted(person.Note);
             ImGui.TextColored(Theme.Muted, areFriends ? EditHint : MenuHint);

@@ -40,5 +40,11 @@ public sealed record PersonRow
 
     public string Note { get; init; } = string.Empty;
 
+    public string OldNames { get; init; } = string.Empty;
+
+    public long SeenAt { get; init; }
+
+    public string LastSeen { get; init; } = string.Empty;
+
     public uint? Color { get; init; }
 }

@@ -8,11 +8,14 @@ namespace QuickFriends;
 internal sealed unsafe class ChatWatcher : IDisposable
 {
     private readonly Configuration config;
+    private readonly SeenFriends seen;
     private readonly Action heardSomeone;
+    private readonly List<ulong> named = [];
 
-    public ChatWatcher(Configuration config, Action heardSomeone)
+    public ChatWatcher(Configuration config, SeenFriends seen, Action heardSomeone)
     {
         this.config = config;
+        this.seen = seen;
         this.heardSomeone = heardSomeone;
         Services.ChatGui.ChatMessage += this.OnMessage;
     }
@@ -25,32 +28,37 @@ internal sealed unsafe class ChatWatcher : IDisposable
     {
         // Plugins print as Debug, or Echo if the player chose that in Dalamud. Other players cannot write in either.
         var isFromPlugin = message.LogKind is XivChatType.Debug or XivChatType.Echo;
-        if ((!isFromPlugin && message.LogKind != XivChatType.TellIncoming) || !this.config.CheckUnknown)
+        var isTell = message.LogKind == XivChatType.TellIncoming;
+        var isLogin = message.LogKind == XivChatType.FreeCompanyLoginLogout;
+        var mayCheck = (isFromPlugin || isTell) && this.config.CheckUnknown;
+        var isOnline = (isTell || isLogin) && this.config.ShowLastSeen;
+        if (!mayCheck && !isOnline)
             return;
 
-        var line = isFromPlugin ? message.OriginalMessage : message.OriginalSender;
-        var found = this.Remember(line.Data.Span);
-        if (found == 0)
+        var line = isTell ? message.OriginalSender : message.OriginalMessage;
+        this.FindNamed(line.Data.Span);
+        if (this.named.Count == 0)
             return;
-        Diagnostics.Event($"heard {found} friends in chat, from a plugin {isFromPlugin}");
+        Diagnostics.Event($"{this.named.Count} friends named in chat, {message.LogKind}");
+        if (isOnline)
+            this.named.ForEach(this.seen.See);
+        if (!mayCheck)
+            return;
+        this.named.ForEach(this.Heard.Add);
         this.heardSomeone();
     }
 
-    private int Remember(ReadOnlySpan<byte> line)
+    private void FindNamed(ReadOnlySpan<byte> line)
     {
-        var found = 0;
+        this.named.Clear();
         var list = InfoProxyFriendList.Instance();
         for (var i = 0; i < list->CharDataSpan.Length; i++)
         {
             var friend = &list->CharData[i];
             var name = friend->Name;
             var length = name.IndexOf((byte)0);
-            if (!FriendStore.IsAccepted(*friend) || !HeardFriends.IsNamedIn(line, length < 0 ? name : name[..length]))
-                continue;
-            this.Heard.Add(friend->ContentId);
-            found++;
+            if (FriendStore.IsAccepted(*friend) && HeardFriends.IsNamedIn(line, length < 0 ? name : name[..length]))
+                this.named.Add(friend->ContentId);
         }
-
-        return found;
     }
 }

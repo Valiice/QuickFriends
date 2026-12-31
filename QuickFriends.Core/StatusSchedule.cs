@@ -1,6 +1,6 @@
 namespace QuickFriends.Core;
 
-public readonly record struct FriendStatus(ulong ContentId, bool Online, bool OtherWorld, bool Pending, bool Known = true, bool Answered = false);
+public readonly record struct FriendStatus(ulong ContentId, bool Online, bool OtherWorld, bool Pending, bool Known = true, bool Answered = false, bool Grouped = false);
 
 public sealed class StatusSchedule
 {
@@ -67,7 +67,7 @@ public sealed class StatusSchedule
     public bool IsSlow(TimeSpan now) => this.InGroups && !this.groupAnswered && this.groupPace.IsLate(now);
 
     public void Start(IEnumerable<FriendStatus> friends) =>
-        this.Fill(friends.Where(f => f.OtherWorld || !f.Known).OrderBy(f => f.Known).ThenByDescending(f => f.Online));
+        this.Fill(friends.Where(f => f.OtherWorld || !f.Known).OrderByDescending(f => f.Grouped).ThenBy(f => f.Known).ThenByDescending(f => f.Online));
 
     public void StartGroups(IEnumerable<FriendStatus> friends, bool gameIsAsking)
     {
@@ -79,7 +79,7 @@ public sealed class StatusSchedule
     {
         foreach (var friend in friends.Where(f => f.Answered && !f.Known))
             this.noNews.TryAdd(friend.ContentId, now);
-        this.Fill(friends.Where(f => !f.Known && !this.HadNoNews(f.ContentId, now)));
+        this.Fill(friends.Where(f => !f.Known && !this.HadNoNews(f.ContentId, now)).OrderByDescending(f => f.Grouped));
     }
 
     public void Stop()

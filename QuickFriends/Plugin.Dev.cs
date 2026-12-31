@@ -44,6 +44,9 @@ public sealed partial class Plugin
                 search = this.store.Filter.Search,
                 groups = this.store.Filter.Groups,
                 onlineFirst = this.store.Filter.OnlineFirst,
+                visibleGroups = this.store.Visible.Select(friend => friend.Group).ToArray(),
+                withLastSeen = this.store.All.Count(friend => friend.LastSeen.Length > 0),
+                withOldNames = this.store.All.Count(friend => friend.OldNames.Length > 0),
                 hotkey = this.config.Hotkey.ToString(),
                 names = this.store.Visible.Select(friend => friend.Name).ToArray(),
                 gameListOpen = this.gameList?.IsOpen,
@@ -62,6 +65,10 @@ public sealed partial class Plugin
                 ["fast-on"] = () => this.config.FastLoading = true,
                 ["fast-off"] = () => this.config.FastLoading = false,
                 ["forget-count"] = this.config.FriendCounts.Clear,
+                ["background-on"] = () => this.SetBackground(true),
+                ["background-off"] = () => this.SetBackground(false),
+                ["background-check"] = this.background.Look,
+                ["groups-first"] = this.ToggleGroupsFirst,
                 ["check"] = () => this.checker?.Start(),
                 ["stop"] = () => this.checker?.Stop(),
                 ["open"] = this.OpenMain,
@@ -114,6 +121,19 @@ public sealed partial class Plugin
         if (color is { } own)
             this.config.Colors[id] = own;
         this.store.NotesOrColorsChanged();
+    }
+
+    private void SetBackground(bool enabled)
+    {
+        this.config.CheckInBackground = enabled;
+        this.config.Save();
+        this.background.Restart();
+    }
+
+    private void ToggleGroupsFirst()
+    {
+        this.store.Filter.GroupsFirst = !this.store.Filter.GroupsFirst;
+        this.store.FilterChanged();
     }
 
     private void SetReplace(bool replace)

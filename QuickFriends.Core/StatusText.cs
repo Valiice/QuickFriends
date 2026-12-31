@@ -5,6 +5,8 @@ namespace QuickFriends.Core;
 public static class StatusText
 {
     private const int ShortestShownMilliseconds = 50;
+    private const int DaysPerMonth = 30;
+    private const int FewestShownMonths = 2;
 
     public static string Whereabouts(string place, string world, bool online)
     {
@@ -14,6 +16,15 @@ public static class StatusText
             return world.Length == 0 ? "Online" : world;
         return world.Length == 0 ? "Status unknown" : "Offline";
     }
+
+    public static string LastSeen(TimeSpan ago) => ago switch
+    {
+        { TotalMinutes: < 1 } => "Offline, just now",
+        { TotalHours: < 1 } => Ago(ago.Minutes, "minute"),
+        { TotalDays: < 1 } => Ago(ago.Hours, "hour"),
+        { TotalDays: < DaysPerMonth * FewestShownMonths } => Ago(ago.Days, "day"),
+        _ => Ago(ago.Days / DaysPerMonth, "month"),
+    };
 
     public static string Loaded(int friends, long milliseconds)
     {
@@ -36,4 +47,6 @@ public static class StatusText
 
     public static string Finished(int total, int unanswered) =>
         $"Checked {total - unanswered} of {total}.{(unanswered == 0 ? string.Empty : " The rest did not answer.")}";
+
+    private static string Ago(int count, string unit) => $"Offline, {count} {unit}{(count == 1 ? string.Empty : "s")} ago";
 }
