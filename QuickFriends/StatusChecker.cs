@@ -28,7 +28,6 @@ public sealed unsafe class StatusChecker : IDisposable
     private bool isFullCheck;
     private string lastWait = string.Empty;
     private TimeSpan? loggedOutAt;
-    private (int Answered, int Changed, int KnownChanged) groupReply;
 
     public StatusChecker(Configuration config)
     {
@@ -232,10 +231,6 @@ public sealed unsafe class StatusChecker : IDisposable
 
     private void SendGroup()
     {
-        if (this.groupReply.Answered > 0)
-            Diagnostics.Event($"group reply {this.groupReply}, {this.Schedule.Done} of {this.Schedule.Total} done");
-        this.groupReply = default;
-
         var now = this.clock.Elapsed;
         var queued = GroupCheck.ReadQueue(out var unsent);
         var isReady = GroupCheck.IsIdle && !(now - this.loggedOutAt < PauseAfterLogout);
@@ -250,28 +245,14 @@ public sealed unsafe class StatusChecker : IDisposable
             Diagnostics.Event($"groups are over, {this.Schedule.Total - this.Schedule.Done} left to ask one by one");
     }
 
-    private void CountGroupReply(string before, string after, bool wasKnown)
-    {
-        var changed = before == after ? 0 : 1;
-        this.groupReply = (this.groupReply.Answered + 1, this.groupReply.Changed + changed, this.groupReply.KnownChanged + (wasKnown ? changed : 0));
-    }
-
     private void OnReply(InfoProxyFriendList* list, nint reply, ulong contentId)
     {
         var before = Diagnostics.Enabled ? Describe(contentId) : null;
-        var entry = InfoProxyFriendList.Instance()->GetEntryByContentId(contentId);
-        var wasKnown = entry != null && IsKnown(*entry);
         this.replyHook.Original(list, reply, contentId);
         if (list != InfoProxyFriendList.Instance())
             return;
 
         var friend = list->GetEntryByContentId(contentId);
-        if (before is not null && this.Schedule.InGroups && !this.Schedule.IsAsking(contentId))
-        {
-            this.CountGroupReply(before, Describe(contentId), wasKnown);
-            before = null;
-        }
-
         this.Schedule.Reply(contentId, friend != null && IsKnown(*friend));
         if (before is not null)
             Diagnostics.Event($"reply, {this.Schedule.Done} of {this.Schedule.Total} done, was {before}, now {Describe(contentId)}");

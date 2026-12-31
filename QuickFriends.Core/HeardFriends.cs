@@ -45,6 +45,15 @@ public sealed class HeardFriends
         return due;
     }
 
+    public void PutBack(IEnumerable<ulong> notAsked)
+    {
+        foreach (var id in notAsked)
+        {
+            if (this.takenAt.Remove(id))
+                this.waiting.Add(id);
+        }
+    }
+
     public void Clear()
     {
         this.waiting.Clear();
