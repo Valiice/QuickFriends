@@ -41,7 +41,11 @@ public sealed class StatusSchedule
 
     public bool Running => this.Left > 0;
 
+    public bool IsAskingAnyone => this.urgent.Count > 0 || (this.openIsUrgent && this.open is not null);
+
     public bool InGroups { get; private set; }
+
+    public IEnumerable<ulong> StillInGroups => this.InGroups ? this.waiting.Concat(this.inGroup) : [];
 
     private int Left => this.urgent.Count + this.waiting.Count + this.inGroup.Count + this.missed.Count + (this.open is null ? 0 : 1);
 

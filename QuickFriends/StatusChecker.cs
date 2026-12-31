@@ -13,7 +13,7 @@ public sealed unsafe class StatusChecker : IDisposable
 
     // Not named in ClientStructs: set once the server answered about this friend.
     private const int AnsweredOffset = 0x18;
-    private static readonly TimeSpan GroupCheckPoll = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan LookAgainTime = TimeSpan.FromSeconds(2);
 
     // A login resets the game's timer, which could let a group out too soon after the last one.
     private static readonly TimeSpan PauseAfterLogout = TimeSpan.FromSeconds(10);
@@ -62,10 +62,20 @@ public sealed unsafe class StatusChecker : IDisposable
         this.Begin();
     }
 
-    public void StartGroupCheck()
+    public bool StartGroupCheck() => this.config.CheckUnknown && this.groupCheck.StartOncePerLogin();
+
+    public void AskHeard(HeardFriends heard, bool isFresh)
     {
-        if (this.config.CheckUnknown)
-            this.groupCheck.StartOncePerLogin();
+        if (!this.config.CheckUnknown || !FriendStore.ListReady)
+            return;
+
+        var inGroups = GroupCheck.ReadQueue(out _);
+        inGroups.UnionWith(this.Schedule.StillInGroups);
+        var due = heard.TakeDue(ReadFriends(), inGroups, isFresh, this.clock.Elapsed);
+        if (due.Count > 0)
+            Diagnostics.Event($"checking {due.Count} friends heard in chat, fresh list {isFresh}");
+        foreach (var friend in due)
+            this.Ask(friend);
     }
 
     public void StartUnknown()
@@ -74,9 +84,9 @@ public sealed unsafe class StatusChecker : IDisposable
             return;
 
         var friends = ReadFriends();
-        if (this.IsGroupCheckRunning(friends))
+        if (this.IsGroupCheckRunning(friends) || this.Schedule.IsAskingAnyone)
         {
-            this.WaitForGroupCheck();
+            this.LookAgainSoon();
             return;
         }
 
@@ -168,17 +178,17 @@ public sealed unsafe class StatusChecker : IDisposable
         return isRunning;
     }
 
-    private void WaitForGroupCheck()
+    private void LookAgainSoon()
     {
         Cancel(ref this.waiting);
         this.waiting = new CancellationTokenSource();
-        Services.Framework.RunOnTick(this.LookAgain, GroupCheckPoll, cancellationToken: this.waiting.Token);
+        Services.Framework.RunOnTick(this.LookAgain, LookAgainTime, cancellationToken: this.waiting.Token);
     }
 
     private void LookAgain()
     {
         if (this.Schedule.Running)
-            this.WaitForGroupCheck();
+            this.LookAgainSoon();
         else
             this.StartUnknown();
     }

@@ -77,16 +77,17 @@ internal sealed unsafe class GroupCheck
         this.send(Queue);
     }
 
-    public void StartOncePerLogin()
+    public bool StartOncePerLogin()
     {
         if (this.enable == null)
-            return;
+            return false;
         var loginFlag = (byte*)AgentFriendlist.Instance() + this.loginFlagOffset;
         if (*loginFlag == 0)
-            return;
+            return false;
 
         *loginFlag = 0;
         this.enable(InfoProxyFriendList.Instance());
         Diagnostics.Event("first load since login, the game checks unknown friends in groups");
+        return true;
     }
 }
