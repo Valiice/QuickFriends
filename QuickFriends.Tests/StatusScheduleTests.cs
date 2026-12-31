@@ -98,14 +98,27 @@ public class StatusScheduleTests
     }
 
     [Fact]
-    public void RemainingCountsDownWithEachReply()
+    public void TheTimeLeftCountsDownBetweenChecks()
     {
-        this.schedule.Start([Away(1), Away(2)]);
-        Assert.Equal(TimeSpan.FromSeconds(5.6), this.schedule.Remaining);
+        this.schedule.Start([Away(1), Away(2), Away(3)]);
         this.schedule.Next(At(10));
+        Assert.Equal(At(5.6), this.schedule.Remaining(At(10)));
         this.schedule.Reply(1);
 
-        Assert.Equal(TimeSpan.FromSeconds(2.8), this.schedule.Remaining);
+        Assert.Equal(At(4.6), this.schedule.Remaining(At(11)));
+        this.schedule.Next(At(12.8));
+        Assert.Equal(At(2.8), this.schedule.Remaining(At(12.8)));
+    }
+
+    [Fact]
+    public void TheTimeLeftGrowsWhenChecksTakeLonger()
+    {
+        this.schedule.Start([Away(1), Away(2), Away(3)]);
+        this.schedule.Next(At(10));
+        this.schedule.Reply(1);
+        this.schedule.Next(At(20));
+
+        Assert.True(this.schedule.Remaining(At(20)) > At(4));
     }
 
     [Fact]

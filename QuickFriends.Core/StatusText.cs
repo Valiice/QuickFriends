@@ -21,9 +21,11 @@ public static class StatusText
         return milliseconds < ShortestShownMilliseconds ? count : string.Create(CultureInfo.InvariantCulture, $"{count}, loaded in {milliseconds / 1000.0:0.0} s");
     }
 
-    public static string Progress(int done, int total, TimeSpan left) => left < TimeSpan.FromMinutes(1)
-        ? $"{done} / {total}, less than a minute left"
-        : $"{done} / {total}, about {Math.Ceiling(left.TotalMinutes)} min left";
+    public static string Progress(int done, int total, int secondsLeft, bool isSlow)
+    {
+        var left = secondsLeft <= 0 ? "almost done" : $"about {secondsLeft / 60}:{secondsLeft % 60:00} left";
+        return $"{done} / {total}, {left}{(isSlow ? ", the server is slow" : string.Empty)}";
+    }
 
     public static string Found(int total, int shown) => total switch
     {
