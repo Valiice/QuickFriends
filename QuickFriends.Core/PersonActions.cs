@@ -76,9 +76,10 @@ public static class PersonActions
         if (party.Members < 2)
             return actions;
 
-        if (position > 0)
+        // The game always keeps you at the top of your own party list.
+        if (position > 1)
             actions |= PersonAction.MoveUp;
-        if (position < party.Members - 1)
+        if (position > 0 && position < party.Members - 1)
             actions |= PersonAction.MoveDown;
         if (party.IsLeader && !isMe)
             actions |= PersonAction.Promote | PersonAction.Kick;

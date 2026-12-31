@@ -24,7 +24,9 @@ public readonly record struct PartyState
         {
             if (this.Members < 2)
                 return PartyCommand.None;
-            var commands = PartyCommand.Leave | PartyCommand.Sort;
+            var commands = PartyCommand.Leave;
+            if (this.Members > 2)
+                commands |= PartyCommand.Sort;
             if (this.IsLeader)
                 commands |= PartyCommand.Disband;
             if (this.IsLeader && this.IsCrossWorld)

@@ -40,13 +40,30 @@ public class PartyTests
     [Fact]
     public void ALeaderCanKickAndPromoteOthersButNotThemselves()
     {
-        Assert.Equal(PartyButtons, PersonActions.ForPartyMember(Member, Leader, 1, isMe: false) & PartyButtons);
-        Assert.Equal(PersonAction.MoveDown, PersonActions.ForPartyMember(Member, Leader, 0, isMe: true) & PartyButtons);
+        Assert.Equal(PartyButtons, PersonActions.ForPartyMember(Member, Leader, 2, isMe: false) & PartyButtons);
+        Assert.Equal(PersonAction.None, PersonActions.ForPartyMember(Member, Leader, 0, isMe: true) & PartyButtons);
     }
 
     [Fact]
     public void AMemberCanOnlyReorder() =>
         Assert.Equal(PersonAction.MoveUp, PersonActions.ForPartyMember(Member, Leader with { IsLeader = false }, 3, isMe: false) & PartyButtons);
+
+    [Theory]
+    [InlineData(0, PersonAction.None)]
+    [InlineData(1, PersonAction.MoveDown)]
+    [InlineData(2, PersonAction.MoveUp | PersonAction.MoveDown)]
+    [InlineData(3, PersonAction.MoveUp)]
+    public void NobodyMovesPastYouAtTheTop(int position, PersonAction moves) =>
+        Assert.Equal(moves, PersonActions.ForPartyMember(Member, Leader, position, isMe: position == 0) & (PersonAction.MoveUp | PersonAction.MoveDown));
+
+    [Fact]
+    public void TwoPeopleHaveNothingToSort()
+    {
+        var pair = Leader with { Members = 2 };
+
+        Assert.Equal(PartyCommand.Leave | PartyCommand.Disband, pair.Commands);
+        Assert.Equal(PersonAction.Promote | PersonAction.Kick, PersonActions.ForPartyMember(Member, pair, 1, isMe: false) & PartyButtons);
+    }
 
     [Fact]
     public void YouGetNoTellToYourself()
