@@ -17,7 +17,7 @@ internal sealed class SettingsPanel(Configuration config, FriendStore store, Hot
         using var panel = new Theme.Panel(Theme.Muted, Theme.Track, width);
         ImGui.TextColored(Theme.Bright, "Friend list");
         this.Toggle("Load the whole list at once", config.FastLoading, value => config.FastLoading = value, "Asks for every page together instead of one after another. The normal game never does this.");
-        this.Toggle("Look up friends with an unknown status", config.CheckUnknown, value => config.CheckUnknown = value, "Starts by itself when you open the list, and asks the server about one friend every 3 seconds.\nOff leaves it to the Check other worlds button.");
+        this.Toggle("Look up friends with an unknown status", config.CheckUnknown, value => config.CheckUnknown = value, "Starts by itself when you open the list, and asks the server about one friend every 3 seconds.\nThe first time after you log in, the game asks about ten friends every 10 seconds.\nOff leaves it to the Check other worlds button.");
         this.Toggle("Show colors and notes in the game's friend list", config.ExtrasInGameList, value => config.ExtrasInGameList = value);
         this.DrawImport();
 

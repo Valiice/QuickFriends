@@ -11,13 +11,23 @@ public sealed unsafe class StatusChecker : IDisposable
     // Not named in ClientStructs: receives the reply to RequestFriendInfo.
     private const int StatusReplySlot = 9;
 
+    // Not named in ClientStructs: set once the server answered about this friend.
+    private const int AnsweredOffset = 0x18;
+    private static readonly TimeSpan GroupCheckPoll = TimeSpan.FromSeconds(2);
+
+    private readonly Configuration config;
+    private readonly GroupCheck groupCheck = new();
+    private readonly GroupCheckWait groupWait = new();
     private readonly Hook<StatusReplyDelegate> replyHook;
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private CancellationTokenSource? ticking;
+    private CancellationTokenSource? waiting;
     private bool isFullCheck;
+    private string lastWait = string.Empty;
 
-    public StatusChecker()
+    public StatusChecker(Configuration config)
     {
+        this.config = config;
         var table = (nint*)InfoProxyFriendList.Instance()->VirtualTable;
         this.replyHook = Services.GameInterop.HookFromAddress<StatusReplyDelegate>(table[StatusReplySlot], this.OnReply);
         Services.ClientState.Logout += this.OnLogout;
@@ -37,12 +47,26 @@ public sealed unsafe class StatusChecker : IDisposable
         this.Begin();
     }
 
+    public void StartGroupCheck()
+    {
+        if (this.config.CheckUnknown)
+            this.groupCheck.StartOncePerLogin();
+    }
+
     public void StartUnknown()
     {
-        if (!FriendStore.ListReady || (this.Schedule.Running && this.isFullCheck))
+        if (!this.config.CheckUnknown || !FriendStore.ListReady || (this.Schedule.Running && this.isFullCheck))
             return;
+
+        var friends = ReadFriends();
+        if (this.IsGroupCheckRunning(friends))
+        {
+            this.WaitForGroupCheck();
+            return;
+        }
+
         this.Stop();
-        this.Schedule.StartUnknown(ReadFriends(), this.clock.Elapsed);
+        this.Schedule.StartUnknown(friends, this.clock.Elapsed);
         this.Begin();
     }
 
@@ -60,7 +84,8 @@ public sealed unsafe class StatusChecker : IDisposable
     {
         if (this.Schedule.Running)
             Diagnostics.Event($"stopped checking at {this.Schedule.Done} of {this.Schedule.Total}");
-        this.StopTicking();
+        Cancel(ref this.waiting);
+        Cancel(ref this.ticking);
         this.replyHook.Disable();
         this.Schedule.Stop();
         this.isFullCheck = false;
@@ -83,7 +108,8 @@ public sealed unsafe class StatusChecker : IDisposable
                 friend.State.HasFlag(InfoProxyCommonList.CharacterData.OnlineStatus.Online),
                 friend.IsOtherServer,
                 !FriendStore.IsAccepted(friend),
-                IsKnown(friend)));
+                IsKnown(friend),
+                friend.Index != null && *((byte*)friend.Index + AnsweredOffset) != 0));
         }
 
         return friends;
@@ -98,17 +124,42 @@ public sealed unsafe class StatusChecker : IDisposable
         if (!this.Schedule.Running)
             return;
 
-        this.StopTicking();
+        Cancel(ref this.ticking);
         this.ticking = new CancellationTokenSource();
         this.replyHook.Enable();
         this.Tick();
     }
 
-    private void StopTicking()
+    private static void Cancel(ref CancellationTokenSource? source)
     {
-        this.ticking?.Cancel();
-        this.ticking?.Dispose();
-        this.ticking = null;
+        source?.Cancel();
+        source?.Dispose();
+        source = null;
+    }
+
+    private bool IsGroupCheckRunning(List<FriendStatus> friends)
+    {
+        var queued = GroupCheck.Queued;
+        var unanswered = friends.Count(f => !f.Answered);
+        var isRunning = this.groupWait.IsNeeded(queued, unanswered, this.clock.Elapsed);
+        if (Diagnostics.Enabled)
+            Diagnostics.Changed(ref this.lastWait, $"group check: {queued} queued, {unanswered} unanswered, waiting {isRunning}");
+        return isRunning;
+    }
+
+    private void WaitForGroupCheck()
+    {
+        Cancel(ref this.waiting);
+        this.waiting = new CancellationTokenSource();
+        Services.Framework.RunOnTick(this.LookAgain, GroupCheckPoll, cancellationToken: this.waiting.Token);
+    }
+
+    private void LookAgain()
+    {
+        if (this.Schedule.Running)
+            this.WaitForGroupCheck();
+        else
+            this.StartUnknown();
     }
 
     private static string Describe(ulong contentId)
@@ -117,7 +168,11 @@ public sealed unsafe class StatusChecker : IDisposable
         return friend == null ? "gone" : $"state {(ulong)friend->State:X} world {friend->CurrentWorld} home {friend->HomeWorld}";
     }
 
-    private void OnLogout(int type, int code) => this.Stop();
+    private void OnLogout(int type, int code)
+    {
+        this.Stop();
+        this.groupWait.Reset();
+    }
 
     private void Tick()
     {
