@@ -58,10 +58,20 @@ public sealed unsafe class StatusChecker : IDisposable
         this.Begin();
     }
 
-    public void StartGroupCheck()
+    public bool StartGroupCheck() => this.config.CheckUnknown && this.groupCheck.StartOncePerLogin();
+
+    public void AskHeard(HeardFriends heard, bool isFresh)
     {
-        if (this.config.CheckUnknown)
-            this.groupCheck.StartOncePerLogin();
+        if (!this.config.CheckUnknown || !FriendStore.ListReady)
+            return;
+
+        var inGroups = GroupCheck.ReadQueue(out _);
+        inGroups.UnionWith(this.Schedule.StillInGroups);
+        var due = heard.TakeDue(ReadFriends(), inGroups, isFresh, this.clock.Elapsed);
+        if (due.Count > 0)
+            Diagnostics.Event($"checking {due.Count} friends heard in chat, fresh list {isFresh}");
+        foreach (var friend in due)
+            this.Ask(friend);
     }
 
     public void StartUnknown()

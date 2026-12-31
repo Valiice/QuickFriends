@@ -40,6 +40,8 @@ public sealed class StatusSchedule
 
     public bool InGroups { get; private set; }
 
+    public IEnumerable<ulong> StillInGroups => this.InGroups ? this.waiting.Concat(this.inGroup) : [];
+
     public TimeSpan Remaining
     {
         get

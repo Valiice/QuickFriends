@@ -27,9 +27,15 @@ public sealed class HeardFriends
 
     public void Add(ulong contentId) => this.waiting.Add(contentId);
 
-    public IReadOnlyList<ulong> TakeDue(TimeSpan now)
+    public IReadOnlyList<ulong> TakeDue(IReadOnlyCollection<FriendStatus> friends, IReadOnlySet<ulong> inGroups, bool isFresh, TimeSpan now)
     {
-        var due = this.waiting.Where(id => !this.takenAt.TryGetValue(id, out var taken) || now - taken >= PausePerFriend).ToList();
+        // A single check changes nothing in the row of a friend on your own world, only loading the list does.
+        var checkable = friends.Where(f => f.OtherWorld || !f.Known).Select(f => f.ContentId).ToHashSet();
+        this.waiting.ExceptWith(inGroups);
+        if (isFresh)
+            this.waiting.IntersectWith(checkable);
+
+        var due = this.waiting.Where(checkable.Contains).Where(id => !this.takenAt.TryGetValue(id, out var taken) || now - taken >= PausePerFriend).ToList();
         foreach (var id in due)
         {
             this.waiting.Remove(id);

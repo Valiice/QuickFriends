@@ -110,7 +110,7 @@ public sealed partial class Plugin : IDalamudPlugin
             this.checker = new StatusChecker(this.config);
             this.loader.Started += this.CheckInGroups;
             this.loader.Loaded += this.CheckUnknownSoon;
-            this.chat = new ChatWatcher(this.config, this.CheckHeard);
+            this.chat = new ChatWatcher(this.config, () => this.CheckHeard(isFresh: false));
         }
         catch (Exception e)
         {
@@ -171,7 +171,7 @@ public sealed partial class Plugin : IDalamudPlugin
         this.store.Clear();
         this.party.Clear();
         this.search.Clear();
-        this.chat?.Clear();
+        this.chat?.Heard.Clear();
     }
 
     private void ShowGameList()
@@ -182,8 +182,8 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void CheckInGroups()
     {
-        if (this.mainWindow.IsOpen)
-            this.checker?.StartGroupCheck();
+        if (this.mainWindow.IsOpen && this.checker?.StartGroupCheck() == true)
+            this.chat?.Heard.Clear();
     }
 
     // The game marks the list as ready only after the last page is handled.
@@ -191,16 +191,14 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (this.disposed || !this.mainWindow.IsOpen)
             return;
-        this.CheckHeard();
+        this.CheckHeard(isFresh: true);
         this.checker?.StartUnknown();
     });
 
-    private void CheckHeard()
+    private void CheckHeard(bool isFresh)
     {
-        if (!this.mainWindow.IsOpen || this.chat is null)
-            return;
-        foreach (var friend in this.chat.TakeDue())
-            this.checker?.Ask(friend);
+        if (this.mainWindow.IsOpen && this.chat is not null)
+            this.checker?.AskHeard(this.chat.Heard, isFresh);
     }
 
     // Switching to the game's list closes this window a moment before that list opens.

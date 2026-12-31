@@ -138,6 +138,17 @@ public class GroupScheduleTests
     }
 
     [Fact]
+    public void TellsWhoTheGroupsWillStillAsk()
+    {
+        this.schedule.StartGroups(Away(1, 12), gameIsAsking: false);
+        this.Answer(this.schedule.NextGroup(NothingQueued, Ready, At(0)).Take(9));
+        Assert.Equal([10ul, 11ul, 12ul], this.schedule.StillInGroups.Order().ToArray());
+
+        this.schedule.Start(Away(1, 12));
+        Assert.Empty(this.schedule.StillInGroups);
+    }
+
+    [Fact]
     public void StoppingForgetsTheGroups()
     {
         this.schedule.StartGroups(Away(1, 20), gameIsAsking: false);

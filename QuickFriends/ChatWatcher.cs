@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Dalamud.Game.Chat;
 using Dalamud.Game.Text;
 using FFXIVClientStructs.FFXIV.Client.UI.Info;
@@ -10,8 +9,6 @@ internal sealed unsafe class ChatWatcher : IDisposable
 {
     private readonly Configuration config;
     private readonly Action heardSomeone;
-    private readonly HeardFriends heard = new();
-    private readonly Stopwatch clock = Stopwatch.StartNew();
 
     public ChatWatcher(Configuration config, Action heardSomeone)
     {
@@ -20,17 +17,9 @@ internal sealed unsafe class ChatWatcher : IDisposable
         Services.ChatGui.ChatMessage += this.OnMessage;
     }
 
+    public HeardFriends Heard { get; } = new();
+
     public void Dispose() => Services.ChatGui.ChatMessage -= this.OnMessage;
-
-    public void Clear() => this.heard.Clear();
-
-    public IReadOnlyList<ulong> TakeDue()
-    {
-        var due = this.config.CheckUnknown ? this.heard.TakeDue(this.clock.Elapsed) : [];
-        if (due.Count > 0)
-            Diagnostics.Event($"checking {due.Count} friends heard in chat");
-        return due;
-    }
 
     private void OnMessage(IHandleableChatMessage message)
     {
@@ -58,7 +47,7 @@ internal sealed unsafe class ChatWatcher : IDisposable
             var length = name.IndexOf((byte)0);
             if (!FriendStore.IsAccepted(*friend) || !HeardFriends.IsNamedIn(line, length < 0 ? name : name[..length]))
                 continue;
-            this.heard.Add(friend->ContentId);
+            this.Heard.Add(friend->ContentId);
             found++;
         }
 
