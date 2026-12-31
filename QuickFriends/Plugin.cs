@@ -26,6 +26,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly FriendListWatcher? gameList;
     private readonly NativeList? nativeList;
     private readonly ListReplacer? replacer;
+    private readonly CancellationTokenSource unloading = new();
     private PageLoader? loader;
     private StatusChecker? checker;
     private bool disposed;
@@ -89,6 +90,7 @@ public sealed partial class Plugin : IDalamudPlugin
             else
                 Services.Log.Warning("QuickFriends was made for game version {Tested}, not {Current}. It waits for an update.", GameVersion.Tested, GameVersion.Current);
             this.devBridge = this.CreateDevBridge(menu, statuses, releases);
+            Warmup.Start(this.unloading.Token);
         }
         catch
         {
@@ -127,6 +129,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void Teardown()
     {
+        this.unloading.Cancel();
         this.devBridge?.Dispose();
         this.replacer?.Dispose();
         this.nativeList?.Dispose();
