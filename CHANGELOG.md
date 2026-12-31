@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2027-01-01)
 - New: See when offline friends were last online.
 - New: Optional check of all friends every 30 minutes, also with the window closed.
 - New: Show friends in your groups first.

@@ -30,7 +30,8 @@ The key you already use for the game's Social window (O unless you changed it) o
 
 - **Find someone** by typing part of their name or your note. You can also filter by group and sort by name, world, location, job and more.
 - **See where they are.** Friends on your world show their location. Friends online on another world show the violet flower and the world name.
-- **See when offline friends were last online,** as far as QuickFriends saw it itself. Hover it for the exact time.
+- **See when offline friends were last online,** as far as QuickFriends saw it itself. It sees them when the list loads, when it checks them, when they send you a tell, and when a friend in your Free Company logs in or out. Hover it for the exact time.
+- **Check everyone every 30 minutes** if you turn it on in the settings. It also works with the window closed and makes the last seen times more accurate. It waits while you are in a duty or a cutscene.
 - **Groups first** puts the friends in your groups at the top. They are also the first ones QuickFriends checks.
 - **Old names.** If you also use PlayerTrack, hover a name to see what they used to be called. Searching an old name works too.
 - **"Status unknown"** means the game has not been told yet. QuickFriends asks the server about these friends when you open the list, one every 3 seconds. The first time after you log in, the game does it itself, ten every 10 seconds. A friend on another world who sends you a tell, or whom a plugin like GoodFriend names in chat, is checked too, right away if QuickFriends is open and otherwise when you open it.
