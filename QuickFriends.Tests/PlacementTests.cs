@@ -19,21 +19,16 @@ public class PlacementTests
     [Theory]
     [InlineData(600, 300, 192, 300)]
     [InlineData(1100, 300, 1208, 300)]
-    [InlineData(1100, 790, 1208, 780)]
     public void ACoveredWindowMovesToTheNearestSideWithRoom(float x, float y, float newX, float newY) =>
         Assert.Equal(new Vector2(newX, newY), Placement.Beside(new Box(600, 200, 600, 600), new Box(x, y, 400, 300), Screen));
 
     [Fact]
-    public void WithoutRoomAtTheSidesItGoesBelow() =>
-        Assert.Equal(new Vector2(500, 408), Placement.Beside(new Box(100, 0, 1720, 400), new Box(500, 200, 400, 300), Screen));
+    public void WithRoomOnOneSideOnlyItGoesThere() =>
+        Assert.Equal(new Vector2(908, 300), Placement.Beside(new Box(300, 200, 600, 600), new Box(320, 300, 400, 300), Screen));
 
-    [Fact]
-    public void WithoutRoomAnywhereItGoesWhereMostOfItShows()
-    {
-        var window = new Box(300, 100, 1500, 900);
-
-        var moved = Placement.Beside(window, new Box(700, 300, 500, 400), Screen);
-
-        Assert.Equal(new Vector2(0, 0), moved);
-    }
+    [Theory]
+    [InlineData(500, 400)]
+    [InlineData(1110, 630)]
+    public void WithoutRoomBesideItStays(float width, float height) =>
+        Assert.Null(Placement.Beside(new Box(480, 200, 960, 700), new Box(400, 300, width, height), Screen));
 }
