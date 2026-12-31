@@ -151,7 +151,7 @@ internal sealed class MainWindow : Window
     private void LoadTab()
     {
         if (this.tab == MainTab.Friends)
-            PageLoader.Refresh();
+            this.friends.Refresh();
         else if (this.tab == MainTab.Party)
             PartyControl.Refresh();
     }

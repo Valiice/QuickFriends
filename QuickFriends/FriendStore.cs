@@ -17,6 +17,7 @@ internal sealed unsafe class FriendStore
     private readonly List<PersonRow> all = [];
     private readonly List<PersonRow> visible = [];
     private bool filterOutdated = true;
+    private byte? requestAtLogout;
 
     public FriendStore(Configuration config, RowBuilder builder)
     {
@@ -51,6 +52,9 @@ internal sealed unsafe class FriendStore
         this.all.Clear();
         this.visible.Clear();
         this.changes.Reset();
+        // The game keeps the old character's friends in memory until the next one asks for theirs.
+        var proxy = InfoProxyFriendList.Instance();
+        this.requestAtLogout = proxy == null ? null : proxy->CurrentRequestId;
     }
 
     public void NotesOrColorsChanged() => this.changes.Reset();
@@ -69,9 +73,10 @@ internal sealed unsafe class FriendStore
     private void CheckFriends()
     {
         var proxy = InfoProxyFriendList.Instance();
-        if (proxy == null || !Services.PlayerState.IsLoaded || (GameVersion.IsTested && !ListReady))
+        if (proxy == null || !Services.PlayerState.IsLoaded || (GameVersion.IsTested && !ListReady) || proxy->CurrentRequestId == this.requestAtLogout)
             return;
 
+        this.requestAtLogout = null;
         var friends = proxy->CharDataSpan;
         var here = Surroundings.Now();
         if (!this.changes.HasChanged(friends, HashCode.Combine(here, RowBuilder.LevelsHash(&proxy->InfoProxyCommonList, friends.Length))))
