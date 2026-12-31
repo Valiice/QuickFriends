@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+- New: See when offline friends were last online.
+- New: Show friends in your groups first.
+- New: See and search old names of friends, if you use PlayerTrack.
+- Improved: Friends in your groups are checked first.
+
 ## 1.0.2 (2026-12-31)
 - New: Friends named in chat, or by plugins like GoodFriend, are checked right away.
 - New: Checking other worlds shows a live countdown.

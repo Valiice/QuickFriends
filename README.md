@@ -30,6 +30,9 @@ The key you already use for the game's Social window (O unless you changed it) o
 
 - **Find someone** by typing part of their name or your note. You can also filter by group and sort by name, world, location, job and more.
 - **See where they are.** Friends on your world show their location. Friends online on another world show the violet flower and the world name.
+- **See when offline friends were last online,** as far as QuickFriends saw it itself. Hover it for the exact time.
+- **Groups first** puts the friends in your groups at the top. They are also the first ones QuickFriends checks.
+- **Old names.** If you also use PlayerTrack, hover a name to see what they used to be called. Searching an old name works too.
 - **"Status unknown"** means the game has not been told yet. QuickFriends asks the server about these friends when you open the list, one every 3 seconds. The first time after you log in, the game does it itself, ten every 10 seconds. A friend on another world who sends you a tell, or whom a plugin like GoodFriend names in chat, is checked too, right away if QuickFriends is open and otherwise when you open it.
 - **Check one friend** with the round arrow at the end of their row. **Check other worlds** at the bottom checks everyone who is not on your world, ten every 10 seconds. Friends who do not answer are asked again one by one.
 - **Click a friend** to write a note, pick a name color or open their Lodestone page.
@@ -57,6 +60,7 @@ The cog opens the settings. Double click the top of the window to minimize it.
 | Load the whole list at once | On | Asks for every page together instead of one after another. |
 | Look up friends with an unknown status | On | Asks the server about them when you open the list. |
 | Open instead of the game's Social window | On | Off opens the game's own windows. `/quickfriends` still opens this one. |
+| Show when offline friends were last seen | On | Remembers when QuickFriends last saw each friend online. |
 | Show colors and notes in the game's friend list | On | Your notes and name colors show there too. |
 | Show Support and Discord buttons | On | The two buttons at the top of the window. |
 | Debug trace | Off | Writes a log for troubleshooting. |
@@ -68,7 +72,7 @@ You can also import name colors from Simple Tweaks.
 
 - Loading everything at once and looking up friends sends more requests than the normal game does. You can turn both off.
 - Lookups stop when you close the window. With everything closed, the plugin asks the server for nothing.
-- Notes and colors stay on your computer.
+- Notes, colors and last seen times stay on your computer.
 - To add, remove or group friends, use the address book button. It opens the game's own list.
 - After a game update, some parts wait until I have checked them against the new version: fast loading, lookups, the right click menu, and notes and colors in the game's list. The window itself keeps working.
 

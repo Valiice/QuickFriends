@@ -18,6 +18,7 @@ internal sealed class SettingsPanel(Configuration config, FriendStore store, Hot
         ImGui.TextColored(Theme.Bright, "Friend list");
         this.Toggle("Load the whole list at once", config.FastLoading, value => config.FastLoading = value, "Asks for every page together instead of one after another. The normal game never does this.");
         this.Toggle("Look up friends with an unknown status", config.CheckUnknown, value => config.CheckUnknown = value, "Starts by itself when you open the list, and asks the server about one friend every 3 seconds.\nThe first time after you log in, the game asks about ten friends every 10 seconds.\nA friend on another world who sends you a tell, or whom another plugin names in chat, is checked too.\nOff leaves it to the Check other worlds button.");
+        this.Toggle("Show when offline friends were last seen", config.ShowLastSeen, value => config.ShowLastSeen = value, "The last time QuickFriends itself saw them online. They may have been online since then.\nIt sees friends when the list loads, when it checks them, when they send you a tell,\nand when a friend in your Free Company logs in or out.");
         this.Toggle("Show colors and notes in the game's friend list", config.ExtrasInGameList, value => config.ExtrasInGameList = value);
         this.DrawImport();
 

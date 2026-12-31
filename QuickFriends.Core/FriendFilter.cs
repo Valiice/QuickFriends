@@ -26,6 +26,8 @@ public sealed class FriendFilter
 
     public bool OnlineFirst { get; set; } = true;
 
+    public bool GroupsFirst { get; set; }
+
     public void Apply(IReadOnlyList<PersonRow> all, List<PersonRow> visible)
     {
         var search = this.Search.Trim();
@@ -43,6 +45,7 @@ public sealed class FriendFilter
         search.Length == 0
         || friend.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
         || friend.Note.Contains(search, StringComparison.OrdinalIgnoreCase)
+        || friend.OldNames.Contains(search, StringComparison.OrdinalIgnoreCase)
         || friend.HomeWorld.Contains(search, StringComparison.OrdinalIgnoreCase);
 
     private static int BlankLast(string a, string b) =>
@@ -54,6 +57,8 @@ public sealed class FriendFilter
     {
         if (this.OnlineFirst && a.Online != b.Online)
             return a.Online ? -1 : 1;
+        if (this.GroupsFirst && a.Group != b.Group)
+            return ZeroLast((uint)a.Group, (uint)b.Group);
 
         var order = this.Sort switch
         {

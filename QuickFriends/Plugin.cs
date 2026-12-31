@@ -27,6 +27,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly NativeList? nativeList;
     private readonly ListReplacer? replacer;
     private readonly CoveredWindows? coveredWindows;
+    private readonly SeenFriends seen;
     private readonly CancellationTokenSource unloading = new();
     private PageLoader? loader;
     private StatusChecker? checker;
@@ -46,7 +47,8 @@ public sealed partial class Plugin : IDalamudPlugin
         this.changelogWindow = new ChangelogWindow(releases, config, () => MarkSeen(config, seenUpTo));
         var statuses = new OnlineStatuses();
         var rows = new RowBuilder(statuses);
-        this.store = new FriendStore(config, rows);
+        this.store = new FriendStore(config, rows, new NameHistory());
+        this.seen = new SeenFriends(config);
         this.party = new PartyStore(rows);
         this.search = new PlayerSearch(rows);
         this.hotkey = new Hotkey(config.Hotkey, this.OnFriendListKey);
@@ -111,10 +113,10 @@ public sealed partial class Plugin : IDalamudPlugin
         try
         {
             this.loader = new PageLoader(this.config);
-            this.checker = new StatusChecker(this.config);
+            this.checker = new StatusChecker(this.config, this.seen);
             this.loader.Started += this.CheckInGroups;
             this.loader.Loaded += this.CheckUnknownSoon;
-            this.chat = new ChatWatcher(this.config, () => this.CheckHeard(isFresh: false));
+            this.chat = new ChatWatcher(this.config, this.seen, () => this.CheckHeard(isFresh: false));
         }
         catch (Exception e)
         {
@@ -133,6 +135,7 @@ public sealed partial class Plugin : IDalamudPlugin
         this.checker = null;
         this.loader?.Dispose();
         this.loader = null;
+        this.seen.Save();
     }
 
     private void Teardown()
@@ -181,6 +184,7 @@ public sealed partial class Plugin : IDalamudPlugin
         this.party.Clear();
         this.search.Clear();
         this.chat?.Heard.Clear();
+        this.seen.Save();
     }
 
     private void ShowGameList()
@@ -198,7 +202,10 @@ public sealed partial class Plugin : IDalamudPlugin
     // The game marks the list as ready only after the last page is handled.
     private void CheckUnknownSoon() => Services.Framework.RunOnTick(() =>
     {
-        if (this.disposed || !this.mainWindow.IsOpen)
+        if (this.disposed)
+            return;
+        this.seen.SeeLoadedList();
+        if (!this.mainWindow.IsOpen)
             return;
         this.CheckHeard(isFresh: true);
         this.checker?.StartUnknown();
@@ -219,6 +226,7 @@ public sealed partial class Plugin : IDalamudPlugin
             return;
         this.chat?.Heard.PutBack(checker.Schedule.NotAskedYet);
         checker.Stop();
+        this.seen.Save();
     }
 
     private void OnFriendListKey()
