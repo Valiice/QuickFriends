@@ -106,7 +106,8 @@ public sealed partial class Plugin : IDalamudPlugin
         try
         {
             this.loader = new PageLoader(this.config);
-            this.checker = new StatusChecker();
+            this.checker = new StatusChecker(this.config);
+            this.loader.Started += this.CheckInGroups;
             this.loader.Loaded += this.CheckUnknownSoon;
         }
         catch (Exception e)
@@ -175,10 +176,16 @@ public sealed partial class Plugin : IDalamudPlugin
         this.mainWindow.IsOpen = false;
     }
 
+    private void CheckInGroups()
+    {
+        if (this.mainWindow.IsOpen)
+            this.checker?.StartGroupCheck();
+    }
+
     // The game marks the list as ready only after the last page is handled.
     private void CheckUnknownSoon() => Services.Framework.RunOnTick(() =>
     {
-        if (!this.disposed && this.config.CheckUnknown && this.mainWindow.IsOpen)
+        if (!this.disposed && this.mainWindow.IsOpen)
             this.checker?.StartUnknown();
     });
 

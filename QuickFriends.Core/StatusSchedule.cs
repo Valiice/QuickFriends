@@ -1,6 +1,6 @@
 namespace QuickFriends.Core;
 
-public readonly record struct FriendStatus(ulong ContentId, bool Online, bool OtherWorld, bool Pending, bool Known = true);
+public readonly record struct FriendStatus(ulong ContentId, bool Online, bool OtherWorld, bool Pending, bool Known = true, bool Answered = false);
 
 public sealed class StatusSchedule
 {
@@ -35,8 +35,12 @@ public sealed class StatusSchedule
     public void Start(IEnumerable<FriendStatus> friends) =>
         this.Fill(friends.Where(f => f.OtherWorld || !f.Known).OrderBy(f => f.Known).ThenByDescending(f => f.Online));
 
-    public void StartUnknown(IEnumerable<FriendStatus> friends, TimeSpan now) =>
+    public void StartUnknown(IReadOnlyCollection<FriendStatus> friends, TimeSpan now)
+    {
+        foreach (var friend in friends.Where(f => f.Answered && !f.Known))
+            this.noNews.TryAdd(friend.ContentId, now);
         this.Fill(friends.Where(f => !f.Known && !this.HadNoNews(f.ContentId, now)));
+    }
 
     public void Stop()
     {

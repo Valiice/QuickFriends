@@ -155,6 +155,20 @@ public class StatusScheduleTests
     }
 
     [Fact]
+    public void AFriendTheGameAskedAboutWithoutNewsIsAskedAgainLater()
+    {
+        FriendStatus[] friends = [Unknown(1) with { Answered = true }, Unknown(2)];
+        this.schedule.StartUnknown(friends, At(10));
+        Assert.Equal([2], this.AnswerEverything());
+
+        this.schedule.StartUnknown([friends[0]], At(609));
+        Assert.False(this.schedule.Running);
+
+        this.schedule.StartUnknown([friends[0]], At(610));
+        Assert.Equal(1ul, this.schedule.Next(At(610)));
+    }
+
+    [Fact]
     public void AskingAboutOneFriendGoesBeforeTheRestAndCountsOnce()
     {
         this.schedule.Start([Away(1), Away(2), Away(3)]);
