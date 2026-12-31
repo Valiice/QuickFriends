@@ -26,6 +26,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly FriendListWatcher? gameList;
     private readonly NativeList? nativeList;
     private readonly ListReplacer? replacer;
+    private readonly CoveredWindows? coveredWindows;
     private readonly CancellationTokenSource unloading = new();
     private PageLoader? loader;
     private StatusChecker? checker;
@@ -86,6 +87,7 @@ public sealed partial class Plugin : IDalamudPlugin
             this.gameList.Closed += this.StopChecksWhenUnseen;
             this.nativeList = new NativeList(config);
             this.replacer = new ListReplacer(config, this.OpenMain, this.ToggleMain);
+            this.coveredWindows = new CoveredWindows(() => this.mainWindow.Box);
             if (GameVersion.IsTested)
                 Services.Framework.RunOnFrameworkThread(this.StartHooks);
             else
@@ -136,6 +138,7 @@ public sealed partial class Plugin : IDalamudPlugin
         this.unloading.Cancel();
         this.config.FinishSaving();
         this.devBridge?.Dispose();
+        this.coveredWindows?.Dispose();
         this.replacer?.Dispose();
         this.nativeList?.Dispose();
         this.gameList?.Dispose();
