@@ -131,6 +131,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void Teardown()
     {
+        this.config.FinishSaving();
         this.devBridge?.Dispose();
         this.replacer?.Dispose();
         this.nativeList?.Dispose();

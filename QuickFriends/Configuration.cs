@@ -2,12 +2,24 @@ using System.Numerics;
 using Dalamud.Configuration;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Plugin;
+using Newtonsoft.Json;
 using QuickFriends.Core;
 
 namespace QuickFriends;
 
 public class Configuration : IPluginConfiguration
 {
+    // The format of SavePluginConfig, which can only serialize and write in one go.
+    private static readonly JsonSerializerSettings Format = new()
+    {
+        TypeNameAssemblyFormatHandling = TypeNameAssemblyFormatHandling.Simple,
+        TypeNameHandling = TypeNameHandling.Objects,
+    };
+
+    private readonly BackgroundSaver saver = new(
+        json => Services.FileStorage.WriteAllTextAsync(Services.PluginInterface.ConfigFile.FullName, json).GetAwaiter().GetResult(),
+        e => Diagnostics.Error(e, "saving the settings"));
+
     public int Version { get; set; } = 1;
 
     public bool FastLoading { get; set; } = true;
@@ -45,5 +57,7 @@ public class Configuration : IPluginConfiguration
     public static Configuration Load(IDalamudPluginInterface pluginInterface) =>
         pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
 
-    public void Save() => Services.PluginInterface.SavePluginConfig(this);
+    public void Save() => this.saver.Save(JsonConvert.SerializeObject(this, Formatting.Indented, Format));
+
+    public void FinishSaving() => this.saver.Finish();
 }
