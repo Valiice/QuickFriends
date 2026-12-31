@@ -44,6 +44,8 @@ internal sealed class MainWindow : Window
         this.settings = settings;
         this.menu = menu;
         this.closed = closed;
+        // Blurring redraws the whole screen every frame, and hardly shows behind this almost solid window.
+        this.AllowBackgroundBlur = false;
     }
 
     public MainTab Tab

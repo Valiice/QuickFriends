@@ -31,6 +31,7 @@ public sealed class ChangelogWindow : Window
         this.onClose = onClose;
         this.SizeCondition = ImGuiCond.Always;
         this.Size = new Vector2(Width, Height);
+        this.AllowBackgroundBlur = false;
     }
 
     public void Show(IReadOnlyList<Release> newReleases)
