@@ -1,0 +1,13 @@
+# Changelog
+
+## 1.0.0 (2026-12-31)
+First release, in beta.
+- New: Your whole friend list loads at once instead of ten friends at a time.
+- New: Friends with an unknown status are looked up when you open the list. You can also check one friend, or everyone on another world.
+- New: See right away who is online on another world, and which one.
+- New: Search, sort and filter your friends in a window that opens with the key you already use for the game's Social window.
+- New: Right click anyone for the same menu as in the game's own list, including what your other plugins add there.
+- New: Write notes and pick name colors for friends. They show in the game's friend list too.
+- New: A Party tab with everyone's job, level and location, and buttons to sort, promote, kick, leave, disband and convert.
+- New: A Search tab that finds players by name, job, level, location, status, company or language.
+- New: Change your online status, languages and search comment at the top of the window.

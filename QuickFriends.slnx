@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="QuickFriends.Core/QuickFriends.Core.csproj" />
+  <Project Path="QuickFriends.Tests/QuickFriends.Tests.csproj" />
+  <Project Path="QuickFriends/QuickFriends.csproj" />
+</Solution>

@@ -1,0 +1,76 @@
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Keys;
+
+namespace QuickFriends.Windows;
+
+internal sealed class SettingsPanel(Configuration config, FriendStore store, Hotkey hotkey)
+{
+    private const VirtualKey FirstKeyboardKey = VirtualKey.BACK;
+
+    private readonly VirtualKey[] keys = [.. Services.KeyState.GetValidVirtualKeys()
+        .Where(key => key >= FirstKeyboardKey && key is not (VirtualKey.SHIFT or VirtualKey.CONTROL or VirtualKey.MENU))];
+    private bool picking;
+    private string importResult = string.Empty;
+
+    public void Draw(float width)
+    {
+        using var panel = new Theme.Panel(Theme.Muted, Theme.Track, width);
+        ImGui.TextColored(Theme.Bright, "Settings");
+        this.Toggle("Load the whole list at once", config.FastLoading, value => config.FastLoading = value, "Asks for every page together instead of one after another. The normal game never does this.");
+        this.Toggle("Look up friends with an unknown status", config.CheckUnknown, value => config.CheckUnknown = value, "Starts by itself when you open the list, and asks the server about one friend every 3 seconds.\nOff leaves it to the Check other worlds button.");
+        this.Toggle("Open instead of the game's Social window", config.ReplaceGameList, value => config.ReplaceGameList = value, "Your usual Social and Friend List keys open QuickFriends. Off opens the game's own windows. /quickfriends still opens this window.");
+        this.Toggle("Show colors and notes in the game's friend list", config.ExtrasInGameList, value => config.ExtrasInGameList = value);
+        this.Toggle("Show Support and Discord buttons", config.ShowHeaderLinks, value => config.ShowHeaderLinks = value);
+        this.Toggle("Debug trace", config.DebugTrace, value => config.DebugTrace = Diagnostics.Enabled = value, "Records what the plugin sees and decides, for troubleshooting.", Diagnostics.TracePath);
+        ImGui.Spacing();
+        this.DrawHotkey();
+        if (ImGui.Button("Import colors from Simple Tweaks"))
+            this.importResult = ColorImport.Run(config, store);
+        if (this.importResult.Length > 0)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(Theme.Muted, this.importResult);
+        }
+    }
+
+    private void Toggle(string label, bool value, Action<bool> set, string? hint = null, string? detail = null)
+    {
+        if (Theme.Checkbox(label, ref value))
+        {
+            set(value);
+            config.Save();
+        }
+
+        if (hint is null || !ImGui.IsItemHovered())
+            return;
+        ImGui.BeginTooltip();
+        ImGui.TextUnformatted(hint);
+        if (detail is not null)
+            ImGui.TextUnformatted(detail);
+        ImGui.EndTooltip();
+    }
+
+    private void DrawHotkey()
+    {
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted("Friend list key");
+        ImGui.SameLine();
+        if (ImGui.Button(this.picking ? "Press a key, Escape for none###hotkey" : config.Hotkey == VirtualKey.NO_KEY ? "None###hotkey" : config.Hotkey.GetFancyName()))
+            this.picking = !this.picking;
+        if (!this.picking)
+            return;
+
+        foreach (var key in this.keys)
+        {
+            if (!Services.KeyState[key])
+                continue;
+            // Otherwise Escape would also close the window.
+            Services.KeyState[key] = false;
+            this.picking = false;
+            config.Hotkey = key == VirtualKey.ESCAPE ? VirtualKey.NO_KEY : key;
+            config.Save();
+            hotkey.Set(config.Hotkey);
+            return;
+        }
+    }
+}

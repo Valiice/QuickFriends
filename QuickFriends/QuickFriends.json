@@ -1,0 +1,10 @@
+{
+  "Name": "QuickFriends",
+  "InternalName": "QuickFriends",
+  "Author": "Vali",
+  "Punchline": "A faster friend list with search, notes and name colors.",
+  "Description": "In beta. Loads your whole friend list at once, looks up friends with an unknown status, and adds search, sorting, notes and name colors. Party, player search and your online status are in the same window. Press your usual Social key or type /quickfriends.",
+  "ApplicableVersion": "any",
+  "RepoUrl": "https://github.com/Valiice/QuickFriends",
+  "Tags": ["friends", "friend list", "social", "notes"]
+}
