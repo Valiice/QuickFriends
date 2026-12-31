@@ -44,6 +44,8 @@ public sealed unsafe class PageLoader : IDisposable
 
     private delegate byte SendDelegate(NetworkModuleProxy* network, byte* packet, uint a3, uint a4);
 
+    public event Action? Started;
+
     public event Action? Loaded;
 
     public LoadResult? Last { get; private set; }
@@ -124,6 +126,7 @@ public sealed unsafe class PageLoader : IDisposable
         this.pages = 1;
         this.hasPacket = false;
         this.Trace(first, PageAction.Deliver);
+        this.Started?.Invoke();
 
         if (started.Extra.Count > 0)
             this.sendHook.Enable();

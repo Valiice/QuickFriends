@@ -22,12 +22,19 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
     private readonly PersonTable table = new("friends", PersonTable.FriendButtons, (action, friend) => Run(checker(), action, friend), friend => menu.Open(PersonList.Friends, friend.ContentId), areFriends: true, friend => checker()?.Schedule.IsAsking(friend.ContentId) == true);
     private readonly FriendEditor editor = new(config, store);
     private readonly CachedText<(int Friends, long Milliseconds)> loadedText = new(k => StatusText.Loaded(k.Friends, k.Milliseconds));
-    private readonly CachedText<(int Done, int Total, TimeSpan Left)> progressText = new(k => StatusText.Progress(k.Done, k.Total, k.Left));
+    private readonly CachedText<(int Done, int Total, int SecondsLeft, bool IsSlow)> progressText = new(k => StatusText.Progress(k.Done, k.Total, k.SecondsLeft, k.IsSlow));
     private readonly CachedText<(int Total, int Unanswered)> finishedText = new(k => StatusText.Finished(k.Total, k.Unanswered));
 
     public bool EditFirst { get; set; }
 
     public void SaveEdits() => this.editor.Save();
+
+    public void Refresh()
+    {
+        // Asking for the list empties the game's own copy, so read that first.
+        store.Update();
+        PageLoader.Refresh();
+    }
 
     public void Draw()
     {
@@ -161,7 +168,7 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
             }
 
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Checks every friend on another world, unknown ones first. The server answers about one every 3 seconds.");
+                ImGui.SetTooltip("Checks every friend on another world, unknown ones first and ten every 10 seconds.");
             if (schedule.Total > 0)
             {
                 ImGui.SameLine();
@@ -178,7 +185,7 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
         }
 
         ImGui.SameLine();
-        ImGui.TextColored(Theme.Bright, this.progressText.For((schedule.Done, schedule.Total, schedule.Remaining)));
+        ImGui.TextColored(Theme.Bright, this.progressText.For((schedule.Done, schedule.Total, checks.SecondsLeft, checks.IsSlow)));
         ImGui.SameLine();
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (ImGui.GetFrameHeight() / 2));
         Theme.Bar((float)schedule.Done / schedule.Total, Theme.Blue, BarWidth * ImGuiHelpers.GlobalScale);

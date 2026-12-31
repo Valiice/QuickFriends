@@ -98,14 +98,27 @@ public class StatusScheduleTests
     }
 
     [Fact]
-    public void RemainingCountsDownWithEachReply()
+    public void TheTimeLeftCountsDownBetweenChecks()
     {
-        this.schedule.Start([Away(1), Away(2)]);
-        Assert.Equal(TimeSpan.FromSeconds(5.6), this.schedule.Remaining);
+        this.schedule.Start([Away(1), Away(2), Away(3)]);
         this.schedule.Next(At(10));
+        Assert.Equal(At(5.6), this.schedule.Remaining(At(10)));
         this.schedule.Reply(1);
 
-        Assert.Equal(TimeSpan.FromSeconds(2.8), this.schedule.Remaining);
+        Assert.Equal(At(4.6), this.schedule.Remaining(At(11)));
+        this.schedule.Next(At(12.8));
+        Assert.Equal(At(2.8), this.schedule.Remaining(At(12.8)));
+    }
+
+    [Fact]
+    public void TheTimeLeftGrowsWhenChecksTakeLonger()
+    {
+        this.schedule.Start([Away(1), Away(2), Away(3)]);
+        this.schedule.Next(At(10));
+        this.schedule.Reply(1);
+        this.schedule.Next(At(20));
+
+        Assert.True(this.schedule.Remaining(At(20)) > At(4));
     }
 
     [Fact]
@@ -155,6 +168,20 @@ public class StatusScheduleTests
     }
 
     [Fact]
+    public void AFriendTheGameAskedAboutWithoutNewsIsAskedAgainLater()
+    {
+        FriendStatus[] friends = [Unknown(1) with { Answered = true }, Unknown(2)];
+        this.schedule.StartUnknown(friends, At(10));
+        Assert.Equal([2], this.AnswerEverything());
+
+        this.schedule.StartUnknown([friends[0]], At(609));
+        Assert.False(this.schedule.Running);
+
+        this.schedule.StartUnknown([friends[0]], At(610));
+        Assert.Equal(1ul, this.schedule.Next(At(610)));
+    }
+
+    [Fact]
     public void AskingAboutOneFriendGoesBeforeTheRestAndCountsOnce()
     {
         this.schedule.Start([Away(1), Away(2), Away(3)]);
@@ -182,6 +209,22 @@ public class StatusScheduleTests
         Assert.True(this.schedule.IsAsking(7));
         this.schedule.Reply(7);
         Assert.False(this.schedule.IsAsking(7));
+    }
+
+    [Fact]
+    public void KnowsWhetherAFriendYouAskedAboutIsStillOpen()
+    {
+        this.schedule.Start([Away(1)]);
+        this.schedule.Next(At(10));
+        Assert.False(this.schedule.IsAskingAnyone);
+
+        this.schedule.Ask(7);
+        Assert.True(this.schedule.IsAskingAnyone);
+        this.schedule.Reply(1);
+        this.schedule.Next(At(12.8));
+        Assert.True(this.schedule.IsAskingAnyone);
+        this.schedule.Reply(7);
+        Assert.False(this.schedule.IsAskingAnyone);
     }
 
     [Fact]
