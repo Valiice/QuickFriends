@@ -98,6 +98,31 @@ public class HeardFriendsTests
         Assert.Empty(this.heard.TakeDue([Away(1), Away(2)], NoGroups, isFresh: false, At(500)));
     }
 
+    [Fact]
+    public void FriendsNotAskedYetAreDueAgainAfterStopping()
+    {
+        FriendStatus[] friends = [new(1, true, true, false), new(2, true, true, false)];
+        var schedule = new StatusSchedule();
+        this.heard.Add(1);
+        this.heard.Add(2);
+        foreach (var friend in this.heard.TakeDue(friends, new HashSet<ulong>(), isFresh: true, TimeSpan.Zero))
+            schedule.Ask(friend);
+        schedule.Next(TimeSpan.Zero);
+
+        this.heard.PutBack(schedule.NotAskedYet);
+        schedule.Stop();
+
+        Assert.Equal([2], this.heard.TakeDue(friends, new HashSet<ulong>(), isFresh: true, TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public void PutsBackOnlyFriendsHeardInChat()
+    {
+        this.heard.PutBack([1]);
+
+        Assert.Empty(this.heard.TakeDue([new(1, true, true, false)], new HashSet<ulong>(), isFresh: true, TimeSpan.Zero));
+    }
+
     private static readonly HashSet<ulong> NoGroups = [];
 
     private static FriendStatus Away(ulong id) => new(id, Online: true, OtherWorld: true, Pending: false);

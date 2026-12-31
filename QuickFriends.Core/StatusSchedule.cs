@@ -32,6 +32,7 @@ public sealed class StatusSchedule
     private bool groupAnswered;
     private TimeSpan openSince;
     private TimeSpan? lastAnsweredAt;
+    private TimeSpan groupsCheckedAt;
 
     public int Total { get; private set; }
 
@@ -42,6 +43,8 @@ public sealed class StatusSchedule
     public bool Running => this.Left > 0;
 
     public bool IsAskingAnyone => this.urgent.Count > 0 || (this.openIsUrgent && this.open is not null);
+
+    public IReadOnlyCollection<ulong> NotAskedYet => this.urgent;
 
     public bool InGroups { get; private set; }
 
@@ -91,6 +94,8 @@ public sealed class StatusSchedule
         this.singlesBegan = false;
         this.groupAnswered = false;
         this.retried.Clear();
+        if (this.open is not null)
+            this.lastAnsweredAt = this.openSince;
         this.open = null;
         this.Total = 0;
         this.Unanswered = 0;
@@ -109,7 +114,13 @@ public sealed class StatusSchedule
 
         if (!this.groupsBegan)
             this.groupPace.Begin(now, answerIsDue: queued.Count == 0);
+
+        // After a login the game's timer can hold the first group back longer than a stall.
+        if (!this.groupsBegan && free == 0 && queued.Count == 0)
+            return [];
+
         this.groupsBegan = true;
+        this.groupsCheckedAt = now;
         if (this.groupAnswered)
             this.groupPace.Step(now);
         this.groupAnswered = false;
@@ -176,7 +187,7 @@ public sealed class StatusSchedule
         {
             if (this.TakeOut(contentId) || this.urgent.Remove(contentId))
             {
-                this.noNews.Remove(contentId);
+                this.RememberNews(contentId, known, this.groupsCheckedAt);
                 this.groupAnswered = true;
             }
 
@@ -185,13 +196,18 @@ public sealed class StatusSchedule
 
         this.lastAnsweredAt = this.openSince;
         this.open = null;
-        if (known)
-            this.noNews.Remove(contentId);
-        else
-            this.noNews[contentId] = this.openSince;
+        this.RememberNews(contentId, known, this.openSince);
     }
 
     private static int GroupsLeft(int friends) => (friends + GroupSize - 1) / GroupSize;
+
+    private void RememberNews(ulong contentId, bool known, TimeSpan askedAt)
+    {
+        if (known)
+            this.noNews.Remove(contentId);
+        else
+            this.noNews[contentId] = askedAt;
+    }
 
     private TimeSpan WaitForOne(TimeSpan now)
     {

@@ -239,6 +239,18 @@ public class StatusScheduleTests
         Assert.Equal(1, this.schedule.Unanswered);
     }
 
+    [Fact]
+    public void KeepsThePaceWhenStartedAgainDuringACheck()
+    {
+        this.schedule.Start([Away(1), Away(2)]);
+        this.schedule.Next(At(0));
+
+        this.schedule.Start([Away(1), Away(2)]);
+
+        Assert.Null(this.schedule.Next(At(2.79)));
+        Assert.Equal(1ul, this.schedule.Next(At(2.8)));
+    }
+
     private static FriendStatus Unknown(ulong id) => new(id, Online: false, OtherWorld: true, Pending: false, Known: false);
 
     private static FriendStatus Away(ulong id, bool online = false) => new(id, online, OtherWorld: true, Pending: false);

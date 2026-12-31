@@ -128,7 +128,9 @@ public sealed partial class Plugin : IDalamudPlugin
         this.menuSource.Dispose();
         this.chat?.Dispose();
         this.checker?.Dispose();
+        this.checker = null;
         this.loader?.Dispose();
+        this.loader = null;
     }
 
     private void Teardown()
@@ -210,8 +212,10 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void StopChecksIfUnseen()
     {
-        if (!this.disposed && !this.mainWindow.IsOpen && this.gameList?.IsOpen != true)
-            this.checker?.Stop();
+        if (this.disposed || this.mainWindow.IsOpen || this.gameList?.IsOpen == true || this.checker is not { } checker)
+            return;
+        this.chat?.Heard.PutBack(checker.Schedule.NotAskedYet);
+        checker.Stop();
     }
 
     private void OnFriendListKey()

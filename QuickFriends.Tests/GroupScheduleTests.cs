@@ -6,6 +6,32 @@ namespace QuickFriends.Tests;
 public class GroupScheduleTests
 {
     private const int Ready = StatusSchedule.GroupSize;
+    [Fact]
+    public void AFriendWithoutNewsFromAGroupIsNotAskedAgainSoon()
+    {
+        this.schedule.StartGroups([Unknown(1)], gameIsAsking: false);
+        this.schedule.NextGroup(NothingQueued, Ready, At(0));
+        this.schedule.Reply(1, known: false);
+
+        this.schedule.StartUnknown([Unknown(1)], At(5));
+
+        Assert.False(this.schedule.Running);
+    }
+
+    [Fact]
+    public void WaitingForTheGamesTimerAfterALoginDoesNotCountAsAStall()
+    {
+        this.schedule.StartGroups(Away(1, 20), gameIsAsking: false);
+        for (var second = 0; second <= 45; second++)
+        {
+            Assert.Empty(this.schedule.NextGroup(NothingQueued, free: 0, At(second)));
+            Assert.False(this.schedule.IsSlow(At(second)));
+        }
+
+        Assert.True(this.schedule.InGroups);
+        Assert.Equal(10, this.schedule.NextGroup(NothingQueued, Ready, At(46)).Count);
+    }
+
     private static readonly HashSet<ulong> NothingQueued = [];
 
     private readonly StatusSchedule schedule = new();
