@@ -34,7 +34,8 @@ internal sealed class RowMenu(GameMenu menu)
         this.shown = popup;
         if (!popup)
         {
-            if (!this.opening)
+            // Letting go may open the next menu, and closing this one first would play a second sound.
+            if (!this.opening && !ImGui.IsMouseDown(ImGuiMouseButton.Right))
                 menu.Close();
             this.opening &= menu.IsOpen;
             return;

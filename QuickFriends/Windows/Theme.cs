@@ -38,7 +38,7 @@ internal static class Theme
     private const float ScrollbarGap = 3;
     private const float AccentWidth = 3;
     private const float TabLineHeight = 2;
-    private const int WindowStyles = 14;
+    private const int WindowStyles = 15;
     private const int WindowColors = 27;
     private static readonly Vector2 WindowPadding = new(14, 12);
     private static readonly Vector2 PanelPadding = new(12, 10);
@@ -83,6 +83,7 @@ internal static class Theme
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize, ScrollbarSize * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarRounding, ScrollbarSize * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, CellPadding * scale);
+        ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, new Vector2(0, 0.5f));
         ImGui.PushStyleColor(ImGuiCol.WindowBg, Background);
         ImGui.PushStyleColor(ImGuiCol.PopupBg, Popup);
         ImGui.PushStyleColor(ImGuiCol.Border, Line);
@@ -118,10 +119,11 @@ internal static class Theme
         ImGui.PopStyleVar(WindowStyles);
     }
 
-    public static bool Checkbox(string label, ref bool value, bool inRow = false)
+    public static bool Checkbox(string label, ref bool value)
     {
-        if (inRow)
-            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (ControlPadding.Y * ImGuiHelpers.GlobalScale));
+        ImGui.Dummy(new Vector2(0, ImGui.GetFrameHeight()));
+        ImGui.SameLine(0, 0);
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (ControlPadding.Y * ImGuiHelpers.GlobalScale));
         using var style = ImRaii.PushStyle(ImGuiStyleVar.FramePadding, Vector2.Zero);
         return ImGui.Checkbox(label, ref value);
     }
@@ -138,7 +140,7 @@ internal static class Theme
 
     public static float PanelContentWidth(float width) => width - (((PanelPadding.X * 2) + AccentWidth) * ImGuiHelpers.GlobalScale);
 
-    public static bool Header(string title, ref bool open, string closeHint, bool showLinks, string? betaHint = null)
+    public static bool Header(string title, ref bool open, string closeHint, bool showLinks, string? betaHint = null, bool settingsOpen = false)
     {
         ImGui.AlignTextToFramePadding();
         ImGui.TextColored(Muted, title);
@@ -156,7 +158,7 @@ internal static class Theme
             ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(), ImGui.GetWindowWidth() - style.WindowPadding.X - width));
         if (showLinks)
             DrawLinks();
-        var settings = HeaderButton(Cog, "Settings");
+        var settings = HeaderButton(Cog, settingsOpen ? "Back" : "Settings", settingsOpen);
         ImGui.SameLine();
         if (HeaderButton(Times, closeHint))
             open = false;
@@ -206,11 +208,11 @@ internal static class Theme
         return clicked;
     }
 
-    public static bool HeaderButton(string icon, string hint)
+    public static bool HeaderButton(string icon, string hint, bool on = false)
     {
         bool clicked;
         var size = new Vector2(ImGui.GetFrameHeight());
-        using (new IconStyle())
+        using (new IconStyle(on ? Amber : Muted))
             clicked = ImGui.Button(icon, size);
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip(hint);
@@ -229,9 +231,9 @@ internal static class Theme
     public static bool Entered() =>
         ImGui.IsItemDeactivated() && (ImGui.IsKeyPressed(ImGuiKey.Enter) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter));
 
-    public static bool Toggle(string label, bool on, bool square = false)
+    public static bool Toggle(string label, bool on, float? width = null)
     {
-        var clicked = TextButton(label, square, out var min, out var size);
+        var clicked = TextButton(label, width ?? ButtonWidth(label), out var min, out var size);
         var draw = ImGui.GetWindowDrawList();
         draw.AddRectFilled(min, min + size, ImGui.GetColorU32(on ? OnFill : ImGui.IsItemHovered() ? Hover : Track), ImGui.GetStyle().FrameRounding);
         draw.AddText(min + ((size - ImGui.CalcTextSize(label)) / 2), ImGui.GetColorU32(on ? Amber : Muted), label);
@@ -240,7 +242,7 @@ internal static class Theme
 
     public static bool Tab(string label, bool selected)
     {
-        var clicked = TextButton(label, square: false, out var min, out var size);
+        var clicked = TextButton(label, ButtonWidth(label), out var min, out var size);
         var draw = ImGui.GetWindowDrawList();
         draw.AddText(min + ((size - ImGui.CalcTextSize(label)) / 2), ImGui.GetColorU32(selected || ImGui.IsItemHovered() ? Bright : Muted), label);
         if (selected)
@@ -276,6 +278,9 @@ internal static class Theme
 
     public static float ButtonWidth(string label) => ImGui.CalcTextSize(label).X + (ImGui.GetStyle().FramePadding.X * 2);
 
+    public static void AlignRight(float width) =>
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, ImGui.GetContentRegionAvail().X - width));
+
     private static float IconTextWidth(string label) => ButtonWidth(label) + ImGui.GetTextLineHeight() + ImGui.GetStyle().ItemInnerSpacing.X;
 
     public static bool IconTextButton(string icon, string label, string hint)
@@ -286,9 +291,8 @@ internal static class Theme
         var clicked = ImGui.InvisibleButton(label, new Vector2(IconTextWidth(label), ImGui.GetFrameHeight()));
         var hovered = ImGui.IsItemHovered();
         var draw = ImGui.GetWindowDrawList();
-        if (hovered)
-            draw.AddRectFilled(min, ImGui.GetItemRectMax(), ImGui.GetColorU32(Hover), style.FrameRounding);
-        var color = ImGui.GetColorU32(hovered ? Bright : Muted);
+        draw.AddRectFilled(min, ImGui.GetItemRectMax(), ImGui.GetColorU32(hovered ? Hover : Track), style.FrameRounding);
+        var color = ImGui.GetColorU32(Bright);
         var start = min + style.FramePadding;
         ImGui.PushFont(UiBuilder.IconFont);
         draw.AddText(start + ((new Vector2(slot) - ImGui.CalcTextSize(icon)) / 2), color, icon);
@@ -299,11 +303,37 @@ internal static class Theme
         return clicked;
     }
 
+    public static void GameIcon(uint icon)
+    {
+        if (icon != 0)
+            ImGui.Image(Services.TextureProvider.GetFromGameIcon(new GameIconLookup(icon)).GetWrapOrEmpty().Handle, new Vector2(ImGui.GetFrameHeight()));
+    }
+
+    public static bool Option(string label, bool selected, uint icon = 0)
+    {
+        using var id = ImRaii.PushId(label);
+        var start = ImGui.GetCursorPos();
+        var clicked = ImGui.Selectable("##option", selected, ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetFrameHeight()));
+        ImGui.SetCursorPos(start);
+        GameIcon(icon);
+        if (icon != 0)
+            ImGui.SameLine();
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(label);
+        return clicked;
+    }
+
     public static bool MenuItem(string label, bool enabled, bool opensSubmenu)
     {
         var arrow = ImGui.GetTextLineHeight();
-        var size = new Vector2(ImGui.CalcTextSize(label).X + (opensSubmenu ? arrow + (Gap * ImGuiHelpers.GlobalScale) : 0), ImGui.GetTextLineHeight());
-        var clicked = ImGui.Selectable(label, false, ImGuiSelectableFlags.DontClosePopups | (enabled ? 0 : ImGuiSelectableFlags.Disabled), size);
+        if (opensSubmenu)
+        {
+            var start = ImGui.GetCursorPos();
+            ImGui.Dummy(new Vector2(ImGui.CalcTextSize(label).X + arrow + (Gap * ImGuiHelpers.GlobalScale), 0));
+            ImGui.SetCursorPos(start);
+        }
+
+        var clicked = ImGui.Selectable(label, false, ImGuiSelectableFlags.DontClosePopups | (enabled ? 0 : ImGuiSelectableFlags.Disabled), new Vector2(0, ImGui.GetFrameHeight()));
         if (!opensSubmenu)
             return clicked;
 
@@ -314,10 +344,9 @@ internal static class Theme
         return clicked;
     }
 
-    private static bool TextButton(string label, bool square, out Vector2 min, out Vector2 size)
+    private static bool TextButton(string label, float width, out Vector2 min, out Vector2 size)
     {
-        var height = ImGui.GetFrameHeight();
-        size = new Vector2(square ? height : ButtonWidth(label), height);
+        size = new Vector2(width, ImGui.GetFrameHeight());
         min = ImGui.GetCursorScreenPos();
         return ImGui.InvisibleButton(label, size);
     }
@@ -368,11 +397,11 @@ internal static class Theme
 
     private readonly ref struct IconStyle : IDisposable
     {
-        public IconStyle()
+        public IconStyle(Vector4 color)
         {
             ImGui.PushFont(UiBuilder.IconFont);
             ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
-            ImGui.PushStyleColor(ImGuiCol.Text, Muted);
+            ImGui.PushStyleColor(ImGuiCol.Text, color);
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(0, ControlPadding.Y * ImGuiHelpers.GlobalScale));
         }
 

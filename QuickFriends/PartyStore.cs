@@ -43,9 +43,7 @@ internal sealed unsafe class PartyStore(RowBuilder builder)
         var people = list->CharDataSpan;
         var here = Surroundings.Now();
         var state = new PartyState { Members = people.Length, IsLeader = PartyControl.IsLeader(), IsCrossWorld = InfoProxyCrossRealm.IsCrossRealmParty() };
-        var surroundings = HashCode.Combine(here, state);
-        for (var i = 0; i < people.Length; i++)
-            surroundings = HashCode.Combine(surroundings, RowBuilder.Level(&list->InfoProxyCommonList, i));
+        var surroundings = HashCode.Combine(here, state, RowBuilder.LevelsHash(&list->InfoProxyCommonList, people.Length));
         if (!this.changes.HasChanged(people, surroundings))
             return;
 

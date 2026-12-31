@@ -37,6 +37,14 @@ internal sealed unsafe class RowBuilder(OnlineStatuses statuses)
         return numbers != null && at < numbers->Size ? numbers->IntArray[at] : 0;
     }
 
+    public static int LevelsHash(InfoProxyCommonList* list, int count)
+    {
+        var hash = 0;
+        for (var i = 0; i < count; i++)
+            hash = HashCode.Combine(hash, Level(list, i));
+        return hash;
+    }
+
     public static PersonSituation Situation(in CharacterData person, Surroundings here) => new()
     {
         Online = (person.State & StatusFlag.Online) != 0,
@@ -74,9 +82,9 @@ internal sealed unsafe class RowBuilder(OnlineStatuses statuses)
         };
     }
 
-    public PersonRow BuildFriend(in CharacterData friend, PersonAction actions)
+    public PersonRow BuildFriend(in CharacterData friend, PersonAction actions, int level)
     {
-        var row = this.Build(friend, actions);
+        var row = this.Build(friend, actions, level);
         return row with
         {
             Place = StatusText.Whereabouts(PlaceName(friend), row.CurrentWorld, row.Online),

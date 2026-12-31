@@ -16,7 +16,7 @@ public enum MainTab
 internal sealed class MainWindow : Window
 {
     private const ImGuiWindowFlags ResizableCard = Theme.CardFlags & ~ImGuiWindowFlags.AlwaysAutoResize;
-    private static readonly WindowSizeConstraints Resizable = new() { MinimumSize = new Vector2(640, 380), MaximumSize = new Vector2(float.MaxValue) };
+    private static readonly WindowSizeConstraints Resizable = new() { MinimumSize = new Vector2(780, 380), MaximumSize = new Vector2(float.MaxValue) };
 
     private const string BetaHint = "QuickFriends is in beta and still needs testing.\nFound a problem? Tell us on Discord.\nClick to join.";
     private static readonly string Title = "QuickFriends".ToUpperInvariant();
@@ -101,7 +101,7 @@ internal sealed class MainWindow : Window
     public override void Draw()
     {
         var open = this.IsOpen;
-        if (Theme.Header(Title, ref open, "Hide. /quickfriends brings it back.", this.config.ShowHeaderLinks, BetaHint))
+        if (Theme.Header(Title, ref open, "Hide. /quickfriends brings it back.", this.config.ShowHeaderLinks, BetaHint, this.ShowSettings && !this.IsMinimized))
             this.ToggleSettings();
         this.IsOpen = open;
         if (HeaderDoubleClicked())

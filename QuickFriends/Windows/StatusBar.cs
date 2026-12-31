@@ -47,6 +47,18 @@ internal sealed class StatusBar(OnlineStatuses statuses, OwnStatus own)
             ImGui.SetTooltip("The game does not take a new comment or languages inside a duty.");
     }
 
+    // The game adds marks such as Party Member next to the chosen status.
+    private static int Chosen(ulong mask)
+    {
+        foreach (var id in Choices)
+        {
+            if (id != OnlineStatuses.Online && (mask & (1ul << id)) != 0)
+                return id;
+        }
+
+        return OnlineStatuses.Online;
+    }
+
     private static void DrawLanguages()
     {
         ImGui.AlignTextToFramePadding();
@@ -58,8 +70,9 @@ internal sealed class StatusBar(OnlineStatuses statuses, OwnStatus own)
 
     private void DrawStatus()
     {
-        var (name, icon) = statuses[statuses.Shown(OwnStatus.Mask)];
-        PersonTable.DrawIcon(icon);
+        var chosen = Chosen(OwnStatus.Mask);
+        var (name, icon) = statuses[chosen];
+        Theme.GameIcon(icon);
         ImGui.SameLine();
         ImGui.SetNextItemWidth(StatusWidth * ImGuiHelpers.GlobalScale);
         using var combo = ImRaii.Combo("##status", name, ImGuiComboFlags.HeightLargest);
@@ -69,9 +82,7 @@ internal sealed class StatusBar(OnlineStatuses statuses, OwnStatus own)
         {
             if (!OwnStatus.CanUse(id))
                 continue;
-            PersonTable.DrawIcon(statuses[id].Icon);
-            ImGui.SameLine();
-            if (ImGui.Selectable(statuses[id].Name, false, ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetFrameHeight())))
+            if (Theme.Option(statuses[id].Name, id == chosen, statuses[id].Icon))
                 OwnStatus.SetStatus(id);
         }
     }

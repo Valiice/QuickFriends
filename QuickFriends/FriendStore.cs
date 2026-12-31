@@ -74,21 +74,21 @@ internal sealed unsafe class FriendStore
 
         var friends = proxy->CharDataSpan;
         var here = Surroundings.Now();
-        if (!this.changes.HasChanged(friends, here.GetHashCode()))
+        if (!this.changes.HasChanged(friends, HashCode.Combine(here, RowBuilder.LevelsHash(&proxy->InfoProxyCommonList, friends.Length))))
             return;
 
         this.filterOutdated = true;
         this.all.Clear();
-        foreach (ref readonly var friend in friends)
-            this.all.Add(this.ToRow(friend, proxy->TimeStamps, here));
+        for (var i = 0; i < friends.Length; i++)
+            this.all.Add(this.ToRow(friends[i], RowBuilder.Level(&proxy->InfoProxyCommonList, i), proxy->TimeStamps, here));
         if (Diagnostics.Enabled)
             Diagnostics.Event($"rebuilt {this.all.Count} rows, {here}");
     }
 
-    private PersonRow ToRow(in CharacterData friend, ReadOnlySpan<int> since, Surroundings here)
+    private PersonRow ToRow(in CharacterData friend, int level, ReadOnlySpan<int> since, Surroundings here)
     {
         var situation = RowBuilder.Situation(friend, here) with { IsFriend = true, Pending = !IsAccepted(friend) };
-        return this.builder.BuildFriend(friend, PersonActions.For(situation)) with
+        return this.builder.BuildFriend(friend, PersonActions.For(situation), level) with
         {
             Group = Math.Max((int)friend.Group, 0),
             Number = friend.Sort,

@@ -4,24 +4,24 @@ using Dalamud.Game.Text;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
-using Dalamud.Interface.Textures;
 using QuickFriends.Core;
 
 namespace QuickFriends.Windows;
 
-internal sealed class PersonTable(string id, PersonTable.Slot[] slots, bool showGroup, bool showLevel, Action<PersonAction, PersonRow> run, Action<PersonRow> openMenu, bool editable = false, Func<PersonRow, bool>? isChecking = null)
+internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<PersonAction, PersonRow> run, Action<PersonRow> openMenu, bool areFriends = false, Func<PersonRow, bool>? isChecking = null)
 {
     public static readonly string[] GroupSymbols = ["", "★", "●", "▲", "♦", "♥", "♠", "♣"];
 
     private const uint FirstJobIcon = 62000;
+    private const int SlotCount = 7;
     private const float GroupWidth = 18;
-    private const float JobWidth = 26;
-    private const float JobAndLevelWidth = 60;
+    private const float JobWidth = 60;
     private const float CompanyWidth = 88;
     private const float LanguageWidth = 52;
     private const float FlowerGap = 3;
     private const float OfflineAlpha = 0.5f;
 
+    private static readonly Slot Nothing = new();
     private static readonly Slot Tell = new((PersonAction.Tell, FontAwesomeIcon.Comment.ToIconString(), "Write a tell"));
     private static readonly Slot Plate = new((PersonAction.Plate, FontAwesomeIcon.IdCard.ToIconString(), "Adventurer plate"));
     private static readonly Slot SearchInfo = new((PersonAction.SearchInfo, FontAwesomeIcon.Info.ToIconString(), "Search info"));
@@ -37,6 +37,7 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, bool show
         Tell,
         Plate,
         SearchInfo,
+        Nothing,
         new((PersonAction.Recheck, FontAwesomeIcon.Sync.ToIconString(), "Check their status now")),
     ];
 
@@ -51,7 +52,7 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, bool show
         new((PersonAction.Kick, FontAwesomeIcon.UserTimes.ToIconString(), "Kick from party")),
     ];
 
-    public static readonly Slot[] SearchButtons = [Invite, Tell, Plate, SearchInfo];
+    public static readonly Slot[] SearchButtons = [Nothing, Invite, Tell, Plate, SearchInfo];
 
     private static readonly string Flower = SeIconChar.CrossWorld.ToIconString();
     private const string MenuHint = "Click for more options.";
@@ -61,23 +62,27 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, bool show
 
     public PersonRow? Clicked { get; private set; }
 
-    public void Draw(IReadOnlyList<PersonRow> people, float height)
+    public void Draw(IReadOnlyList<PersonRow> people, float height, string whenEmpty = "")
     {
         this.Clicked = null;
         using var area = new Theme.ScrollMargin(this.scrolls);
-        using var table = ImRaii.Table(id, showGroup ? 7 : 6, ImGuiTableFlags.ScrollY | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.PadOuterX, new Vector2(area.Width, height));
+        if (people.Count == 0)
+        {
+            var room = new Vector2(area.Width, height) - ImGui.CalcTextSize(whenEmpty);
+            ImGui.GetWindowDrawList().AddText(ImGui.GetCursorScreenPos() + (room / 2), ImGui.GetColorU32(Theme.Muted), whenEmpty);
+        }
+
+        using var table = ImRaii.Table(id, 6, ImGuiTableFlags.ScrollY | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.PadOuterX, new Vector2(area.Width, height));
         if (!table)
             return;
 
         this.scrolls = ImGui.GetScrollMaxY() > 0;
         var scale = ImGuiHelpers.GlobalScale;
         var gap = ImGui.GetStyle().ItemSpacing.X;
-        var buttons = ((ImGui.GetFrameHeight() + gap) * slots.Length) - gap;
+        var buttons = ((ImGui.GetFrameHeight() + gap) * SlotCount) - gap;
         ImGui.TableSetupScrollFreeze(0, 1);
-        if (showGroup)
-            ImGui.TableSetupColumn("##group", ImGuiTableColumnFlags.WidthFixed, GroupWidth * scale);
-        ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch, 1.2f);
-        ImGui.TableSetupColumn("Job", ImGuiTableColumnFlags.WidthFixed, (showLevel ? JobAndLevelWidth : JobWidth) * scale);
+        ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch, 1f);
+        ImGui.TableSetupColumn("Job", ImGuiTableColumnFlags.WidthFixed, JobWidth * scale);
         ImGui.TableSetupColumn("Location", ImGuiTableColumnFlags.WidthStretch, 1f);
         ImGui.TableSetupColumn("Company", ImGuiTableColumnFlags.WidthFixed, CompanyWidth * scale);
         ImGui.TableSetupColumn("Lang", ImGuiTableColumnFlags.WidthFixed, LanguageWidth * scale);
@@ -98,12 +103,6 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, bool show
         }
 
         clipper.End();
-    }
-
-    public static void DrawIcon(uint icon)
-    {
-        if (icon != 0)
-            ImGui.Image(Services.TextureProvider.GetFromGameIcon(new GameIconLookup(icon)).GetWrapOrEmpty().Handle, new Vector2(ImGui.GetFrameHeight()));
     }
 
     private static void DrawLanguages(PersonRow person)
@@ -151,18 +150,13 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, bool show
         ImGui.TableNextRow();
         ImGui.TableNextColumn();
         this.DrawClickArea(person);
-        if (showGroup)
-        {
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(Theme.Muted, GroupSymbols[person.Group]);
-            ImGui.TableNextColumn();
-        }
-
+        if (areFriends)
+            DrawGroup(person.Group);
         this.DrawName(person);
 
         ImGui.TableNextColumn();
-        DrawIcon(person.Job == 0 ? 0 : FirstJobIcon + person.Job);
-        if (showLevel)
+        Theme.GameIcon(person.Job == 0 ? 0 : FirstJobIcon + person.Job);
+        if (person.Level.Length > 0)
         {
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
@@ -173,7 +167,7 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, bool show
         this.DrawPlace(person);
 
         ImGui.TableNextColumn();
-        DrawIcon(person.CompanyIcon);
+        Theme.GameIcon(person.CompanyIcon);
         if (person.CompanyIcon != 0)
             ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
@@ -211,19 +205,30 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, bool show
         // Pressing the button closes a menu that is still open, so only the release can open the next one.
         var rightClicked = ImGui.IsMouseReleased(ImGuiMouseButton.Right) && ImGui.IsItemHovered();
         ImGui.SetCursorPos(start);
-        if (clicked && editable)
+        if (clicked && areFriends)
             this.Clicked = person;
         else if (clicked || rightClicked)
             openMenu(person);
     }
 
+    private static void DrawGroup(int group)
+    {
+        var start = ImGui.GetCursorPosX();
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(Theme.Muted, GroupSymbols[group]);
+        ImGui.SameLine(start + (GroupWidth * ImGuiHelpers.GlobalScale));
+    }
+
     private void DrawName(PersonRow person)
     {
-        DrawIcon(person.StatusIcon);
+        Theme.GameIcon(person.StatusIcon);
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         var color = person.Color is { } own ? ImGui.ColorConvertU32ToFloat4(own) : Theme.Bright;
+        var min = ImGui.GetCursorScreenPos();
+        ImGui.PushClipRect(min, min + new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetFrameHeight()), true);
         ImGui.TextColored(person.Online ? color : color with { W = OfflineAlpha }, person.Name);
+        ImGui.PopClipRect();
         if (!ImGui.IsItemHovered())
             return;
 
@@ -232,7 +237,7 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, bool show
             ImGui.TextColored(Theme.Muted, person.HomeWorld);
             if (person.Note.Length > 0)
                 ImGui.TextUnformatted(person.Note);
-            ImGui.TextColored(Theme.Muted, editable ? EditHint : MenuHint);
+            ImGui.TextColored(Theme.Muted, areFriends ? EditHint : MenuHint);
         }
     }
 

@@ -189,6 +189,8 @@ internal sealed unsafe class GameMenu(MenuSource source)
             _ => default,
         };
         var isSame = args.AddonName == this.shown && AgentContext.Instance()->TargetContentId == this.person;
+        // Before the menu shows, or the game plays its hover sound for the entry under the mouse.
+        ((AtkUnitBase*)args.Addon.Address)->SetPosition(OffScreen, OffScreen);
         if (isSame)
             this.Read(values, this.shown == Submenu ? SubmenuSubmenuMarks : MainSubmenuMarks);
         Diagnostics.Event($"menu {args.AddonName} {type} with {values.Length} values, {this.items.Count} entries, right person {isSame}");

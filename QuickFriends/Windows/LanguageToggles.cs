@@ -19,7 +19,7 @@ internal static class LanguageToggles
             if (i > 0)
                 ImGui.SameLine(0, Gap * ImGuiHelpers.GlobalScale);
             var (letter, name, mask) = All[i];
-            if (Theme.Toggle(letter, (chosen & mask) != 0, square: true))
+            if (Theme.Toggle(letter, (chosen & mask) != 0, ImGui.GetFrameHeight()))
                 result = (byte)(chosen ^ mask);
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip($"{name}. {hint}");

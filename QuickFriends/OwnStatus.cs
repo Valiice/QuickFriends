@@ -27,6 +27,7 @@ internal sealed unsafe class OwnStatus
 
     public static bool CanUse(int status) => status switch
     {
+        OnlineStatuses.LookingForParty => PartyControl.Size() < 2,
         // IsMentor is true for either kind, but the full Mentor status needs both.
         OnlineStatuses.Mentor => Services.PlayerState is { IsBattleMentor: true, IsTradeMentor: true },
         OnlineStatuses.BattleMentor => Services.PlayerState.IsBattleMentor,

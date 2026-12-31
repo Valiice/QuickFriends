@@ -19,7 +19,7 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
     private static readonly string[] SortNames =
         ["Oldest", "Newest", "Name", "Home world", "Current world", "Location", "Company", "Job", "Group", "Color"];
 
-    private readonly PersonTable table = new("friends", PersonTable.FriendButtons, showGroup: true, showLevel: false, (action, friend) => Run(checker(), action, friend), friend => menu.Open(PersonList.Friends, friend.ContentId), editable: true, friend => checker()?.Schedule.IsAsking(friend.ContentId) == true);
+    private readonly PersonTable table = new("friends", PersonTable.FriendButtons, (action, friend) => Run(checker(), action, friend), friend => menu.Open(PersonList.Friends, friend.ContentId), areFriends: true, friend => checker()?.Schedule.IsAsking(friend.ContentId) == true);
     private readonly FriendEditor editor = new(config, store);
     private readonly CachedText<(int Friends, long Milliseconds)> loadedText = new(k => StatusText.Loaded(k.Friends, k.Milliseconds));
     private readonly CachedText<(int Done, int Total, TimeSpan Left)> progressText = new(k => StatusText.Progress(k.Done, k.Total, k.Left));
@@ -35,7 +35,7 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
         this.DrawFilters();
         ImGui.Spacing();
         var footer = Theme.FooterHeight;
-        this.table.Draw(store.Visible, Math.Max(ImGui.GetContentRegionAvail().Y - footer, footer));
+        this.table.Draw(store.Visible, Math.Max(ImGui.GetContentRegionAvail().Y - footer, footer), store.All.Count == 0 ? "No friends to show yet." : "Nobody matches your filters.");
         ImGui.Spacing();
         this.DrawFooter();
         this.DrawEditor();
@@ -82,7 +82,7 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
 
         ImGui.SameLine();
         var onlineFirst = filter.OnlineFirst;
-        if (Theme.Checkbox("Online first", ref onlineFirst, inRow: true))
+        if (Theme.Checkbox("Online first", ref onlineFirst))
         {
             filter.OnlineFirst = onlineFirst;
             changed = true;
@@ -129,7 +129,7 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
 
         for (var i = 0; i < SortNames.Length; i++)
         {
-            if (!ImGui.Selectable(SortNames[i], i == (int)filter.Sort))
+            if (!Theme.Option(SortNames[i], i == (int)filter.Sort))
                 continue;
             filter.Sort = (FriendSort)i;
             return true;

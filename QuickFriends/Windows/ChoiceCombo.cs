@@ -33,16 +33,17 @@ internal sealed class ChoiceCombo
         if (!combo)
             return chosen;
 
+        var left = ImGui.GetCursorPosX();
         for (var i = 0; i < this.choices.Count; i++)
         {
             var column = i % this.columns;
             if (column > 0)
-                ImGui.SameLine(column * ColumnWidth * ImGuiHelpers.GlobalScale);
+                ImGui.SameLine(left + (column * ColumnWidth * ImGuiHelpers.GlobalScale));
             var choice = this.choices[i];
-            PersonTable.DrawIcon(choice.Icon);
+            Theme.GameIcon(choice.Icon);
             ImGui.SameLine();
             var on = (chosen & choice.Bit) != 0;
-            if (Theme.Checkbox(choice.Name, ref on, inRow: true))
+            if (Theme.Checkbox(choice.Name, ref on))
                 chosen ^= choice.Bit;
         }
 

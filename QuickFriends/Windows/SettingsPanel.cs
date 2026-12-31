@@ -15,20 +15,36 @@ internal sealed class SettingsPanel(Configuration config, FriendStore store, Hot
     public void Draw(float width)
     {
         using var panel = new Theme.Panel(Theme.Muted, Theme.Track, width);
-        ImGui.TextColored(Theme.Bright, "Settings");
+        ImGui.TextColored(Theme.Bright, "Friend list");
         this.Toggle("Load the whole list at once", config.FastLoading, value => config.FastLoading = value, "Asks for every page together instead of one after another. The normal game never does this.");
         this.Toggle("Look up friends with an unknown status", config.CheckUnknown, value => config.CheckUnknown = value, "Starts by itself when you open the list, and asks the server about one friend every 3 seconds.\nOff leaves it to the Check other worlds button.");
-        this.Toggle("Open instead of the game's Social window", config.ReplaceGameList, value => config.ReplaceGameList = value, "Your usual Social and Friend List keys open QuickFriends. Off opens the game's own windows. /quickfriends still opens this window.");
         this.Toggle("Show colors and notes in the game's friend list", config.ExtrasInGameList, value => config.ExtrasInGameList = value);
+        this.DrawImport();
+
+        Heading("Opening");
+        this.Toggle("Open instead of the game's Social window", config.ReplaceGameList, value => config.ReplaceGameList = value, "Your usual Social and Friend List keys open QuickFriends. Off opens the game's own windows. /quickfriends still opens this window.");
+        this.DrawHotkey();
+
+        Heading("Window and support");
         this.Toggle("Show Support and Discord buttons", config.ShowHeaderLinks, value => config.ShowHeaderLinks = value);
         this.Toggle("Debug trace", config.DebugTrace, value => config.DebugTrace = Diagnostics.Enabled = value, "Records what the plugin sees and decides, for troubleshooting.", Diagnostics.TracePath);
+    }
+
+    private static void Heading(string title)
+    {
         ImGui.Spacing();
-        this.DrawHotkey();
+        ImGui.Spacing();
+        ImGui.TextColored(Theme.Bright, title);
+    }
+
+    private void DrawImport()
+    {
         if (ImGui.Button("Import colors from Simple Tweaks"))
             this.importResult = ColorImport.Run(config, store);
         if (this.importResult.Length > 0)
         {
             ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
             ImGui.TextColored(Theme.Muted, this.importResult);
         }
     }

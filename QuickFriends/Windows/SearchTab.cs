@@ -11,7 +11,7 @@ internal sealed class SearchTab(PlayerSearch search, Func<SearchChoices> loadCho
     private const float LevelDragSpeed = 0.3f;
     private const int JobColumns = 4;
 
-    private readonly PersonTable table = new("search", PersonTable.SearchButtons, showGroup: false, showLevel: true, search.Run, found => menu.Open(PersonList.Search, found.ContentId));
+    private readonly PersonTable table = new("search", PersonTable.SearchButtons, search.Run, found => menu.Open(PersonList.Search, found.ContentId));
     private readonly CachedText<(int Total, int Shown)> foundText = new(k => StatusText.Found(k.Total, k.Shown));
     private SearchQuery query = new();
     private Fields? fields;
@@ -60,18 +60,25 @@ internal sealed class SearchTab(PlayerSearch search, Func<SearchChoices> loadCho
             this.query.Name = name;
         var entered = Theme.Entered();
 
-        ImGui.SameLine();
-        if (Theme.Toggle("First name", !this.query.ByLastName))
+        NextField(1);
+        var half = (width - ImGui.GetStyle().ItemSpacing.X) / 2;
+        if (Theme.Toggle("First", !this.query.ByLastName, half))
             this.query.ByLastName = false;
         ImGui.SameLine();
-        if (Theme.Toggle("Last name", this.query.ByLastName))
+        if (Theme.Toggle("Last", this.query.ByLastName, half))
             this.query.ByLastName = true;
 
-        ImGui.SameLine();
+        NextField(2);
         this.DrawLevels(width);
-        ImGui.SameLine();
+        NextField(3);
         this.query.Languages = LanguageToggles.Draw("search", this.query.Languages, "Only players with this language") ?? this.query.Languages;
         return entered;
+    }
+
+    private static void NextField(int column)
+    {
+        var style = ImGui.GetStyle();
+        ImGui.SameLine(style.WindowPadding.X + (column * ((FieldWidth * ImGuiHelpers.GlobalScale) + style.ItemSpacing.X)));
     }
 
     private void DrawLevels(float width)
@@ -90,11 +97,11 @@ internal sealed class SearchTab(PlayerSearch search, Func<SearchChoices> loadCho
     {
         var width = FieldWidth * ImGuiHelpers.GlobalScale;
         this.query.Jobs = inputs.Jobs.Draw(this.query.Jobs, width);
-        ImGui.SameLine();
+        NextField(1);
         inputs.Locations.Draw(this.query.Locations, width);
-        ImGui.SameLine();
+        NextField(2);
         this.query.Statuses = inputs.Statuses.Draw(this.query.Statuses, width);
-        ImGui.SameLine();
+        NextField(3);
         this.query.Companies = (byte)inputs.Companies.Draw(this.query.Companies, width);
     }
 
