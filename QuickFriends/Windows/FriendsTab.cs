@@ -161,7 +161,7 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
             }
 
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Checks every friend on another world, unknown ones first. The server answers about one every 3 seconds.");
+                ImGui.SetTooltip("Checks every friend on another world, unknown ones first and ten every 10 seconds.");
             if (schedule.Total > 0)
             {
                 ImGui.SameLine();

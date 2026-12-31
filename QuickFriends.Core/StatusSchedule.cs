@@ -4,15 +4,23 @@ public readonly record struct FriendStatus(ulong ContentId, bool Online, bool Ot
 
 public sealed class StatusSchedule
 {
+    public const int GroupSize = 10;
+
     // The server answers about one check per 2.5 s and drops the rest.
     private static readonly TimeSpan Pace = TimeSpan.FromSeconds(2.8);
     private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(1);
 
+    private static readonly TimeSpan GroupPace = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan GroupPoll = TimeSpan.FromSeconds(0.5);
+
     // Asking again soon does not help when the server had nothing to say, as with deleted characters.
     private static readonly TimeSpan NoNewsTime = TimeSpan.FromMinutes(10);
 
-    private readonly Queue<ulong> urgent = [];
+    private readonly List<ulong> urgent = [];
     private readonly List<ulong> waiting = [];
+    private readonly List<ulong> inGroup = [];
+    private readonly List<ulong> missed = [];
+    private readonly GroupCheckWait groupWait = new();
     private readonly HashSet<ulong> retried = [];
     private readonly Dictionary<ulong, TimeSpan> noNews = [];
     private ulong? open;
@@ -28,12 +36,27 @@ public sealed class StatusSchedule
 
     public bool Running => this.Left > 0;
 
-    public TimeSpan Remaining => Pace * this.Left;
+    public bool InGroups { get; private set; }
 
-    private int Left => this.urgent.Count + this.waiting.Count + (this.open is null ? 0 : 1);
+    public TimeSpan Remaining
+    {
+        get
+        {
+            var inGroups = this.InGroups ? this.waiting.Count + this.inGroup.Count : 0;
+            return (GroupPace * Math.Ceiling((double)inGroups / GroupSize)) + (Pace * (this.Left - inGroups));
+        }
+    }
+
+    private int Left => this.urgent.Count + this.waiting.Count + this.inGroup.Count + this.missed.Count + (this.open is null ? 0 : 1);
 
     public void Start(IEnumerable<FriendStatus> friends) =>
         this.Fill(friends.Where(f => f.OtherWorld || !f.Known).OrderBy(f => f.Known).ThenByDescending(f => f.Online));
+
+    public void StartGroups(IEnumerable<FriendStatus> friends, bool gameIsAsking)
+    {
+        this.Start(friends.Where(f => !gameIsAsking || !f.Answered));
+        this.InGroups = true;
+    }
 
     public void StartUnknown(IReadOnlyCollection<FriendStatus> friends, TimeSpan now)
     {
@@ -46,6 +69,10 @@ public sealed class StatusSchedule
     {
         this.urgent.Clear();
         this.waiting.Clear();
+        this.inGroup.Clear();
+        this.missed.Clear();
+        this.groupWait.Reset();
+        this.InGroups = false;
         this.retried.Clear();
         this.open = null;
         this.Total = 0;
@@ -54,25 +81,44 @@ public sealed class StatusSchedule
 
     public TimeSpan Wait(TimeSpan now)
     {
-        var due = this.open is null ? this.lastAnsweredAt + Pace : this.openSince + ReplyTimeout;
-        return due > now ? due.Value - now : TimeSpan.Zero;
+        var wait = this.WaitForOne(now);
+        return this.InGroups && (wait == TimeSpan.Zero || wait > GroupPoll) ? GroupPoll : wait;
+    }
+
+    public IReadOnlyList<ulong> NextGroup(IReadOnlySet<ulong> queued, int free, TimeSpan now)
+    {
+        if (!this.InGroups)
+            return [];
+
+        this.missed.AddRange(this.inGroup.Where(id => !queued.Contains(id)));
+        this.inGroup.RemoveAll(id => !queued.Contains(id));
+        this.inGroup.AddRange(this.waiting.Where(queued.Contains));
+        this.waiting.RemoveAll(queued.Contains);
+
+        var left = this.waiting.Count + this.inGroup.Count;
+        if (!this.groupWait.IsNeeded(left, left + this.missed.Count, now))
+        {
+            this.LeaveGroups();
+            return [];
+        }
+
+        var next = this.waiting.Take(free).ToList();
+        this.waiting.RemoveRange(0, next.Count);
+        this.inGroup.AddRange(next);
+        return next;
     }
 
     public ulong? Next(TimeSpan now)
     {
-        if (this.open is { } unanswered && this.Wait(now) == TimeSpan.Zero)
+        if (this.open is { } unanswered && this.WaitForOne(now) == TimeSpan.Zero)
             this.GiveUpOn(unanswered);
-        if (this.open is not null || this.Left == 0 || this.Wait(now) > TimeSpan.Zero)
+        var next = this.urgent.Count > 0 || this.InGroups ? this.urgent : this.waiting;
+        if (this.open is not null || next.Count == 0 || this.WaitForOne(now) > TimeSpan.Zero)
             return null;
 
-        this.openIsUrgent = this.urgent.TryDequeue(out var next);
-        if (!this.openIsUrgent)
-        {
-            next = this.waiting[0];
-            this.waiting.RemoveAt(0);
-        }
-
-        this.open = next;
+        this.openIsUrgent = next == this.urgent;
+        this.open = next[0];
+        next.RemoveAt(0);
         this.openSince = now;
         return this.open;
     }
@@ -89,9 +135,9 @@ public sealed class StatusSchedule
 
         if (!this.Running)
             this.Stop();
-        if (!this.waiting.Remove(contentId))
+        if (!this.TakeOut(contentId))
             this.Total++;
-        this.urgent.Enqueue(contentId);
+        this.urgent.Add(contentId);
     }
 
     public bool IsAsking(ulong contentId) => (this.openIsUrgent && this.open == contentId) || this.urgent.Contains(contentId);
@@ -99,7 +145,11 @@ public sealed class StatusSchedule
     public void Reply(ulong contentId, bool known = true)
     {
         if (this.open != contentId)
+        {
+            if (this.TakeOut(contentId) || this.urgent.Remove(contentId))
+                this.noNews.Remove(contentId);
             return;
+        }
 
         this.lastAnsweredAt = this.openSince;
         this.open = null;
@@ -107,6 +157,25 @@ public sealed class StatusSchedule
             this.noNews.Remove(contentId);
         else
             this.noNews[contentId] = this.openSince;
+    }
+
+    private TimeSpan WaitForOne(TimeSpan now)
+    {
+        var due = this.open is null ? this.lastAnsweredAt + Pace : this.openSince + ReplyTimeout;
+        return due > now ? due.Value - now : TimeSpan.Zero;
+    }
+
+    private bool TakeOut(ulong contentId) =>
+        this.waiting.Remove(contentId) || this.inGroup.Remove(contentId) || this.missed.Remove(contentId);
+
+    private void LeaveGroups()
+    {
+        this.InGroups = false;
+        // The game repeats a group that failed until each of its friends has an answer, so those go first.
+        this.waiting.InsertRange(0, this.inGroup);
+        this.waiting.AddRange(this.missed);
+        this.missed.Clear();
+        this.inGroup.Clear();
     }
 
     private bool HadNoNews(ulong contentId, TimeSpan now) =>
@@ -118,7 +187,7 @@ public sealed class StatusSchedule
         if (this.retried.Add(contentId))
         {
             if (this.openIsUrgent)
-                this.urgent.Enqueue(contentId);
+                this.urgent.Add(contentId);
             else
                 this.waiting.Add(contentId);
             return;
