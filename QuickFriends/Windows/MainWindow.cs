@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
+using QuickFriends.Core;
 
 namespace QuickFriends.Windows;
 
@@ -32,6 +33,7 @@ internal sealed class MainWindow : Window
     private readonly Action closed;
     private MainTab tab;
     private bool restoreSize = true;
+    private Box box;
 
     public MainWindow(Configuration config, StatusBar statusBar, FriendsTab friends, PartyTab party, SearchTab search, SettingsPanel settings, RowMenu menu, Action closed)
         : base("QuickFriends###QuickFriendsMain", ResizableCard)
@@ -58,6 +60,8 @@ internal sealed class MainWindow : Window
             this.LoadTab();
         }
     }
+
+    public Box? Box => this.IsOpen ? this.box : null;
 
     public bool ShowSettings { get; private set; }
 
@@ -102,6 +106,9 @@ internal sealed class MainWindow : Window
 
     public override void Draw()
     {
+        var place = ImGui.GetWindowPos() - ImGui.GetMainViewport().Pos;
+        var size = ImGui.GetWindowSize();
+        this.box = new Box(place.X, place.Y, size.X, size.Y);
         var open = this.IsOpen;
         if (Theme.Header(Title, ref open, "Hide. /quickfriends brings it back.", this.config.ShowHeaderLinks, BetaHint, this.ShowSettings && !this.IsMinimized))
             this.ToggleSettings();
