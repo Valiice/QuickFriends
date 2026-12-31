@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 (2026-12-31)
+- New: Friends show their level next to their job.
+- Improved: Cleaner, more consistent layout.
+- Fixed: Right clicking a name no longer plays an extra sound.
+- Fixed: Your own status now shows correctly in a party.
+- Fixed: Party buttons that can't do anything are now off or hidden.
+
 ## 1.0.0 (2026-12-31)
 First release, in beta.
 - New: Your whole friend list loads at once instead of ten friends at a time.
