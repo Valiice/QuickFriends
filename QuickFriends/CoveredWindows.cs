@@ -32,13 +32,15 @@ internal sealed unsafe class CoveredWindows : IDisposable
         this.unloading.Dispose();
     }
 
-    // The game puts a window in its place only after these events.
     private void OnShown(AddonEvent type, AddonArgs args)
     {
-        var name = args.AddonName;
         if (this.cover() is not null)
-            Services.Framework.RunOnTick(() => this.Uncover(name), delayTicks: 1, cancellationToken: this.unloading.Token);
+            this.UncoverNextTick(args.AddonName);
     }
+
+    // The game puts a window in its place only after the events above.
+    private void UncoverNextTick(string name) =>
+        Services.Framework.RunOnTick(() => this.Uncover(name), delayTicks: 1, cancellationToken: this.unloading.Token);
 
     private void Uncover(string name)
     {
