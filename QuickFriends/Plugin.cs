@@ -28,10 +28,12 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly ListReplacer? replacer;
     private readonly CoveredWindows? coveredWindows;
     private readonly SeenFriends seen;
+    private readonly BackgroundCheck background;
     private readonly CancellationTokenSource unloading = new();
     private PageLoader? loader;
     private StatusChecker? checker;
     private ChatWatcher? chat;
+    private bool isBackgroundLoad;
     private bool disposed;
 
     public Plugin(IDalamudPluginInterface pluginInterface)
@@ -49,6 +51,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var rows = new RowBuilder(statuses);
         this.store = new FriendStore(config, rows, new NameHistory());
         this.seen = new SeenFriends(config);
+        this.background = new BackgroundCheck(config, () => this.isBackgroundLoad = PageLoader.Refresh());
         this.party = new PartyStore(rows);
         this.search = new PlayerSearch(rows);
         this.hotkey = new Hotkey(config.Hotkey, this.OnFriendListKey);
@@ -61,7 +64,7 @@ public sealed partial class Plugin : IDalamudPlugin
             this.friends,
             new PartyTab(this.party, menu),
             new SearchTab(this.search, () => new SearchChoices(statuses), menu),
-            new SettingsPanel(config, this.store, this.hotkey),
+            new SettingsPanel(config, this.store, this.hotkey, this.background),
             menu,
             this.StopChecksWhenUnseen);
         this.windowSystem.AddWindow(this.mainWindow);
@@ -116,6 +119,9 @@ public sealed partial class Plugin : IDalamudPlugin
             this.checker = new StatusChecker(this.config, this.seen);
             this.loader.Started += this.CheckInGroups;
             this.loader.Loaded += this.CheckUnknownSoon;
+            this.loader.Loaded += this.background.Restart;
+            Services.ClientState.Login += this.background.Restart;
+            this.background.Restart();
             this.chat = new ChatWatcher(this.config, this.seen, () => this.CheckHeard(isFresh: false));
         }
         catch (Exception e)
@@ -128,6 +134,8 @@ public sealed partial class Plugin : IDalamudPlugin
     private void StopHooks()
     {
         this.disposed = true;
+        Services.ClientState.Login -= this.background.Restart;
+        this.background.Dispose();
         this.gameMenu.Close();
         this.menuSource.Dispose();
         this.chat?.Dispose();
@@ -205,6 +213,13 @@ public sealed partial class Plugin : IDalamudPlugin
         if (this.disposed)
             return;
         this.seen.SeeLoadedList();
+        if (this.isBackgroundLoad)
+        {
+            this.isBackgroundLoad = false;
+            this.checker?.StartIfIdle();
+            return;
+        }
+
         if (!this.mainWindow.IsOpen)
             return;
         this.CheckHeard(isFresh: true);
@@ -224,9 +239,11 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (this.disposed || this.mainWindow.IsOpen || this.gameList?.IsOpen == true || this.checker is not { } checker)
             return;
+        this.seen.Save();
+        if (this.config.CheckInBackground)
+            return;
         this.chat?.Heard.PutBack(checker.Schedule.NotAskedYet);
         checker.Stop();
-        this.seen.Save();
     }
 
     private void OnFriendListKey()

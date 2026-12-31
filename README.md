@@ -61,6 +61,7 @@ The cog opens the settings. Double click the top of the window to minimize it.
 | Look up friends with an unknown status | On | Asks the server about them when you open the list. |
 | Open instead of the game's Social window | On | Off opens the game's own windows. `/quickfriends` still opens this one. |
 | Show when offline friends were last seen | On | Remembers when QuickFriends last saw each friend online. |
+| Check friends every 30 minutes, also when closed | Off | Loads the list and checks other worlds in the background, so last seen times are more accurate. |
 | Show colors and notes in the game's friend list | On | Your notes and name colors show there too. |
 | Show Support and Discord buttons | On | The two buttons at the top of the window. |
 | Debug trace | Off | Writes a log for troubleshooting. |
@@ -71,7 +72,7 @@ You can also import name colors from Simple Tweaks.
 ## Good to know
 
 - Loading everything at once and looking up friends sends more requests than the normal game does. You can turn both off.
-- Lookups stop when you close the window. With everything closed, the plugin asks the server for nothing.
+- Lookups stop when you close the window. With everything closed, the plugin asks the server for nothing, unless you turn on the check every 30 minutes.
 - Notes, colors and last seen times stay on your computer.
 - To add, remove or group friends, use the address book button. It opens the game's own list.
 - After a game update, some parts wait until I have checked them against the new version: fast loading, lookups, the right click menu, and notes and colors in the game's list. The window itself keeps working.

@@ -2,6 +2,7 @@
 
 ## 1.1.0 (unreleased)
 - New: See when offline friends were last online.
+- New: Optional check of all friends every 30 minutes, also with the window closed.
 - New: Show friends in your groups first.
 - New: See and search old names of friends, if you use PlayerTrack.
 - Improved: Friends in your groups are checked first.

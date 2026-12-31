@@ -42,6 +42,8 @@ public class Configuration : IPluginConfiguration
 
     public bool ShowLastSeen { get; set; } = true;
 
+    public bool CheckInBackground { get; set; }
+
     public Dictionary<ulong, long> SeenOnline { get; set; } = [];
 
     public bool ReplaceGameList { get; set; } = true;

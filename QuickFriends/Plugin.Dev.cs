@@ -65,6 +65,9 @@ public sealed partial class Plugin
                 ["fast-on"] = () => this.config.FastLoading = true,
                 ["fast-off"] = () => this.config.FastLoading = false,
                 ["forget-count"] = this.config.FriendCounts.Clear,
+                ["background-on"] = () => this.SetBackground(true),
+                ["background-off"] = () => this.SetBackground(false),
+                ["background-check"] = this.background.Look,
                 ["groups-first"] = this.ToggleGroupsFirst,
                 ["check"] = () => this.checker?.Start(),
                 ["stop"] = () => this.checker?.Stop(),
@@ -118,6 +121,13 @@ public sealed partial class Plugin
         if (color is { } own)
             this.config.Colors[id] = own;
         this.store.NotesOrColorsChanged();
+    }
+
+    private void SetBackground(bool enabled)
+    {
+        this.config.CheckInBackground = enabled;
+        this.config.Save();
+        this.background.Restart();
     }
 
     private void ToggleGroupsFirst()

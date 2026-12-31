@@ -63,6 +63,12 @@ public sealed unsafe class StatusChecker : IDisposable
         this.Begin();
     }
 
+    public void StartIfIdle()
+    {
+        if (!this.Schedule.Running)
+            this.Start();
+    }
+
     public bool StartGroupCheck() => this.config.CheckUnknown && this.groupCheck.StartOncePerLogin();
 
     public void AskHeard(HeardFriends heard, bool isFresh)
@@ -231,6 +237,7 @@ public sealed unsafe class StatusChecker : IDisposable
 
         this.replyHook.Disable();
         Diagnostics.Event($"check finished, {this.Schedule.Unanswered} of {this.Schedule.Total} did not answer");
+        this.seen.Save();
     }
 
     private void SendGroup()
