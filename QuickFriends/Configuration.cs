@@ -8,6 +8,10 @@ namespace QuickFriends;
 
 public class Configuration : IPluginConfiguration
 {
+    private readonly BackgroundSaver<Configuration> saver = new(
+        snapshot => Services.PluginInterface.SavePluginConfig(snapshot),
+        e => Diagnostics.Error(e, "saving the settings"));
+
     public int Version { get; set; } = 1;
 
     public bool FastLoading { get; set; } = true;
@@ -45,5 +49,16 @@ public class Configuration : IPluginConfiguration
     public static Configuration Load(IDalamudPluginInterface pluginInterface) =>
         pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
 
-    public void Save() => Services.PluginInterface.SavePluginConfig(this);
+    public void Save() => this.saver.Save(this.Snapshot());
+
+    public void FinishSaving() => this.saver.Finish();
+
+    private Configuration Snapshot()
+    {
+        var snapshot = (Configuration)this.MemberwiseClone();
+        snapshot.FriendCounts = new(this.FriendCounts);
+        snapshot.Notes = new(this.Notes);
+        snapshot.Colors = new(this.Colors);
+        return snapshot;
+    }
 }
