@@ -131,14 +131,21 @@ internal sealed unsafe class GameMenu(MenuSource source)
     private static AddonContextMenu* Find(string name)
     {
         var addon = (AddonContextMenu*)RaptureAtkUnitManager.Instance()->GetAddonByName(name);
-        return addon != null && addon->IsReady && addon->IsVisible ? addon : null;
+        if (addon == null || !addon->IsReady)
+            return null;
+        var isOpen = name == MainMenu ? AgentContext.Instance()->AddonId == addon->Id : addon->IsVisible;
+        return isOpen ? addon : null;
     }
 
     private static void Hide(string name)
     {
         var menu = Find(name);
-        if (menu != null)
-            menu->SetPosition(OffScreen, OffScreen);
+        if (menu == null)
+            return;
+        menu->SetPosition(OffScreen, OffScreen);
+        // Gaolbreak closes a visible main menu on every click on a plugin window.
+        if (name == MainMenu)
+            menu->IsVisible = false;
     }
 
     private static int IndexOf(PersonList list, ulong contentId)
@@ -169,6 +176,8 @@ internal sealed unsafe class GameMenu(MenuSource source)
         this.listening = true;
         Services.AddonLifecycle.RegisterListener(AddonEvent.PostSetup, Menus, this.OnShown);
         Services.AddonLifecycle.RegisterListener(AddonEvent.PostRefresh, Menus, this.OnShown);
+        Services.AddonLifecycle.RegisterListener(AddonEvent.PreFocusChanged, Menus, this.KeepOpen);
+        Services.AddonLifecycle.RegisterListener(AddonEvent.PreHide, Submenu, this.KeepOpen);
     }
 
     private void Stop()
@@ -176,7 +185,14 @@ internal sealed unsafe class GameMenu(MenuSource source)
         this.IsOpen = false;
         this.items.Clear();
         this.listening = false;
-        Services.AddonLifecycle.UnregisterListener(this.OnShown);
+        Services.AddonLifecycle.UnregisterListener(this.OnShown, this.KeepOpen);
+    }
+
+    // A game menu closes when it loses focus, and Gaolbreak clears the focus on every click on a plugin window.
+    private void KeepOpen(AddonEvent type, AddonArgs args)
+    {
+        if (!this.waiting && args is not AddonFocusChangedArgs { ShouldFocus: true })
+            args.PreventOriginal();
     }
 
     // The window itself keeps values of longer menus it showed before, so only what it is opened with can be trusted.
