@@ -32,7 +32,9 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<Pe
 
     public static readonly Slot[] FriendButtons =
     [
-        new((PersonAction.Estate, FontAwesomeIcon.Home.ToIconString(), "Teleport to their estate")),
+        new(
+            (PersonAction.Estate, FontAwesomeIcon.Home.ToIconString(), "Teleport to their estate"),
+            (PersonAction.Answer, FontAwesomeIcon.UserCheck.ToIconString(), "Accept or decline their friend request")),
         Invite,
         Tell,
         Plate,
@@ -56,6 +58,7 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<Pe
 
     private static readonly string Flower = SeIconChar.CrossWorld.ToIconString();
     private const string MenuHint = "Click for more options.";
+    private const string AnswerHint = "Click to accept or decline.";
     private const string EditHint = "Click for note, color and Lodestone.\nRight click for more options.";
 
     private readonly CachedText<long> seenText = new(seen => $"Last seen by QuickFriends: {DateTimeOffset.FromUnixTimeSeconds(seen).LocalDateTime:g}");
@@ -142,7 +145,13 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<Pe
             if ((person.Actions & action) == 0)
                 continue;
             if (Theme.HeaderButton(icon, hint))
-                run(action, person);
+            {
+                if (action == PersonAction.Answer)
+                    this.Clicked = person;
+                else
+                    run(action, person);
+            }
+
             return true;
         }
 
@@ -199,10 +208,12 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<Pe
             ImGui.SameLine(0, FlowerGap * ImGuiHelpers.GlobalScale);
         }
 
-        ImGui.TextColored(person.Online ? Theme.Bright : Theme.Muted, person.LastSeen.Length > 0 ? person.LastSeen : person.Place);
+        ImGui.TextColored(person.WantsToBeFriends ? Theme.Amber : person.Online ? Theme.Bright : Theme.Muted, person.LastSeen.Length > 0 ? person.LastSeen : person.Place);
         if (person.SeenAt > 0 && ImGui.IsItemHovered())
             ImGui.SetTooltip(this.seenText.For(person.SeenAt));
     }
+
+    private static bool IsRequest(PersonRow person) => (person.Actions & PersonAction.Answer) != 0;
 
     private void DrawClickArea(PersonRow person)
     {
@@ -211,7 +222,7 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<Pe
         // Pressing the button closes a menu that is still open, so only the release can open the next one.
         var rightClicked = ImGui.IsMouseReleased(ImGuiMouseButton.Right) && ImGui.IsItemHovered();
         ImGui.SetCursorPos(start);
-        if (clicked && areFriends)
+        if (areFriends && (clicked || (rightClicked && IsRequest(person))))
             this.Clicked = person;
         else if (this.canAct && (clicked || rightClicked))
             openMenu(person);
@@ -250,7 +261,7 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<Pe
 
             if (person.Note.Length > 0)
                 ImGui.TextUnformatted(person.Note);
-            ImGui.TextColored(Theme.Muted, areFriends ? EditHint : MenuHint);
+            ImGui.TextColored(Theme.Muted, !areFriends ? MenuHint : IsRequest(person) ? AnswerHint : EditHint);
         }
     }
 

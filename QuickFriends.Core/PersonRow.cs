@@ -47,4 +47,6 @@ public sealed record PersonRow
     public string LastSeen { get; init; } = string.Empty;
 
     public uint? Color { get; init; }
+
+    public bool WantsToBeFriends { get; init; }
 }

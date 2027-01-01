@@ -185,6 +185,17 @@ public class StatusScheduleTests
     }
 
     [Fact]
+    public void AFriendYouClickIsAskedOnceWhenRepeatsAreOff()
+    {
+        this.schedule.Ask(7, mayRepeat: false);
+        Assert.Equal(7ul, this.schedule.Next(At(0)));
+
+        Assert.Null(this.schedule.Next(At(60)));
+        Assert.False(this.schedule.Running);
+        Assert.Equal(1, this.schedule.Unanswered);
+    }
+
+    [Fact]
     public void AFriendTheGameAskedAboutWithoutNewsIsAskedAgainLater()
     {
         FriendStatus[] friends = [Unknown(1) with { Answered = true }, Unknown(2)];

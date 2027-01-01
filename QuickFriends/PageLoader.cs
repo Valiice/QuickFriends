@@ -54,6 +54,8 @@ public sealed unsafe class PageLoader : IDisposable
 
     public bool Loading => this.load is { Finished: false };
 
+    public static byte CurrentRequest => InfoProxyFriendList.Instance()->CurrentRequestId;
+
     public static bool Refresh() => Services.PlayerState.IsLoaded && !GameActions.IsInCrossWorldDuty && InfoProxyFriendList.Instance()->RequestData();
 
     public void Dispose()
@@ -119,7 +121,7 @@ public sealed unsafe class PageLoader : IDisposable
 
     private void Begin(InfoProxyFriendList* friends, PageHeader first, nint page)
     {
-        var expected = this.config.FastLoading && !this.FellBack ? this.config.FriendCounts.GetValueOrDefault(Services.PlayerState.ContentId) : 0;
+        var expected = this.config.ExtraRequests && !this.FellBack ? this.config.FriendCounts.GetValueOrDefault(Services.PlayerState.ContentId) : 0;
         var started = this.load = new PageLoad(first, expected);
         this.clock.Restart();
         this.lastProgress = TimeSpan.Zero;

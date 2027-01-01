@@ -16,6 +16,14 @@ public class PersonActionsTests
     };
 
     [Fact]
+    public void AFriendRequestCanOnlyBeAnswered() =>
+        Assert.Equal(PersonAction.Answer | PersonAction.Accept, PersonActions.For(Nearby with { Pending = true, CanAnswer = true, HasName = true }));
+
+    [Fact]
+    public void AFriendRequestWithoutANameCannotBeAccepted() =>
+        Assert.Equal(PersonAction.Answer, PersonActions.For(Nearby with { Pending = true, CanAnswer = true }));
+
+    [Fact]
     public void AFriendOnYourWorldHasEveryNormalButton() =>
         Assert.Equal(PersonAction.Estate | PersonAction.Invite | PersonAction.Tell | PersonAction.Plate | PersonAction.SearchInfo, PersonActions.For(Nearby));
 

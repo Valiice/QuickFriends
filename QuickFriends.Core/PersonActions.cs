@@ -15,11 +15,17 @@ public enum PersonAction
     MoveDown = 256,
     Promote = 512,
     Kick = 1024,
+    Answer = 2048,
+    Accept = 4096,
 }
 
 public readonly record struct PersonSituation
 {
     public bool Pending { get; init; }
+
+    public bool CanAnswer { get; init; }
+
+    public bool HasName { get; init; }
 
     public bool Online { get; init; }
 
@@ -46,8 +52,10 @@ public static class PersonActions
 {
     public static PersonAction For(PersonSituation person)
     {
-        if (person.Pending)
+        if (person.Pending && !person.CanAnswer)
             return PersonAction.None;
+        if (person.Pending)
+            return person.HasName ? PersonAction.Answer | PersonAction.Accept : PersonAction.Answer;
 
         var reachable = person.Online && person.OnMyDataCenter;
         var actions = PersonAction.None;

@@ -36,6 +36,14 @@ public class FriendFilterTests
         Assert.Equal("Ada,Bea,cid", Names(new FriendFilter { OnlineFirst = true, GroupsFirst = true }, [Cid, Ada with { Group = 0 }, Bea with { Online = true }]));
 
     [Fact]
+    public void AFriendRequestIsAlwaysOnTop() =>
+        Assert.Equal("cid,Ada,Bea", Names(new FriendFilter { OnlineFirst = true, GroupsFirst = true }, [Ada with { Online = true, Group = 1 }, Bea, Cid with { Online = false, Group = 0, WantsToBeFriends = true }]));
+
+    [Fact]
+    public void AFriendRequestShowsWhateverGroupsArePicked() =>
+        Assert.Equal("cid", Names(new FriendFilter { Groups = 0 }, [Ada, Cid with { WantsToBeFriends = true }]));
+
+    [Fact]
     public void BreaksTiesByFriendNumber()
     {
         var filter = new FriendFilter { Sort = FriendSort.Job, OnlineFirst = false };

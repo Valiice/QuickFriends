@@ -22,7 +22,9 @@ public class Configuration : IPluginConfiguration
 
     public int Version { get; set; } = 1;
 
-    public bool FastLoading { get; set; } = true;
+    // Saved under its old name, so players who turned it off keep it off.
+    [JsonProperty("FastLoading")]
+    public bool ExtraRequests { get; set; } = true;
 
     public bool CheckUnknown { get; set; } = true;
 
@@ -42,7 +44,10 @@ public class Configuration : IPluginConfiguration
 
     public bool ShowLastSeen { get; set; } = true;
 
-    public bool CheckInBackground { get; set; }
+    public bool CheckInBackground { get; set; } = true;
+
+    [JsonIgnore]
+    public bool LooksUpFriends => this.ExtraRequests && this.CheckUnknown;
 
     public Dictionary<ulong, long> SeenOnline { get; set; } = [];
 

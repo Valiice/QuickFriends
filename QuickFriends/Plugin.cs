@@ -33,7 +33,8 @@ public sealed partial class Plugin : IDalamudPlugin
     private PageLoader? loader;
     private StatusChecker? checker;
     private ChatWatcher? chat;
-    private bool isBackgroundLoad;
+    private RequestWatcher? requests;
+    private byte? backgroundRequest;
     private bool disposed;
 
     public Plugin(IDalamudPluginInterface pluginInterface)
@@ -51,7 +52,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var rows = new RowBuilder(statuses);
         this.store = new FriendStore(config, rows, new NameHistory());
         this.seen = new SeenFriends(config);
-        this.background = new BackgroundCheck(config, () => this.isBackgroundLoad = PageLoader.Refresh());
+        this.background = new BackgroundCheck(config, () => this.backgroundRequest = PageLoader.Refresh() ? PageLoader.CurrentRequest : null);
         this.party = new PartyStore(rows);
         this.search = new PlayerSearch(rows);
         this.hotkey = new Hotkey(config.Hotkey, this.OnFriendListKey);
@@ -64,7 +65,7 @@ public sealed partial class Plugin : IDalamudPlugin
             this.friends,
             new PartyTab(this.party, menu),
             new SearchTab(this.search, () => new SearchChoices(statuses), menu),
-            new SettingsPanel(config, this.store, this.hotkey, this.background),
+            new SettingsPanel(config, this.store, this.hotkey, this.background, this.ExtraRequestsChanged),
             menu,
             this.StopChecksWhenUnseen);
         this.windowSystem.AddWindow(this.mainWindow);
@@ -91,7 +92,7 @@ public sealed partial class Plugin : IDalamudPlugin
             this.gameList = new FriendListWatcher();
             this.gameList.Closed += this.StopChecksWhenUnseen;
             this.nativeList = new NativeList(config);
-            this.replacer = new ListReplacer(config, this.OpenMain, this.ToggleMain);
+            this.replacer = new ListReplacer(config, this.OpenMain, this.ToggleMain, this.mainWindow.ShowFriends);
             this.coveredWindows = new CoveredWindows(() => this.mainWindow.Box);
             if (GameVersion.IsTested)
                 Services.Framework.RunOnFrameworkThread(this.StartHooks);
@@ -123,6 +124,7 @@ public sealed partial class Plugin : IDalamudPlugin
             Services.ClientState.Login += this.background.Restart;
             this.background.Restart();
             this.chat = new ChatWatcher(this.config, this.seen, () => this.CheckHeard(isFresh: false));
+            this.requests = new RequestWatcher(this.friends.ReloadSoon);
         }
         catch (Exception e)
         {
@@ -138,6 +140,7 @@ public sealed partial class Plugin : IDalamudPlugin
         this.background.Dispose();
         this.gameMenu.Close();
         this.menuSource.Dispose();
+        this.requests?.Dispose();
         this.chat?.Dispose();
         this.checker?.Dispose();
         this.checker = null;
@@ -213,9 +216,10 @@ public sealed partial class Plugin : IDalamudPlugin
         if (this.disposed)
             return;
         this.seen.SeeLoadedList();
-        if (this.isBackgroundLoad)
+        var isBackgroundLoad = this.backgroundRequest == PageLoader.CurrentRequest;
+        this.backgroundRequest = null;
+        if (isBackgroundLoad)
         {
-            this.isBackgroundLoad = false;
             this.checker?.StartIfIdle();
             return;
         }
@@ -230,6 +234,12 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (this.mainWindow.IsOpen && this.chat is not null)
             this.checker?.AskHeard(this.chat.Heard, isFresh);
+    }
+
+    private void ExtraRequestsChanged()
+    {
+        if (!this.config.ExtraRequests)
+            this.checker?.Stop();
     }
 
     // Switching to the game's list closes this window a moment before that list opens.

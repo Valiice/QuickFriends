@@ -10,7 +10,7 @@ internal sealed class FriendEditor(Configuration config, FriendStore store)
 {
     private const string PopupId = "friend";
     private const int MaxNoteLength = 500;
-    private static readonly Vector2 NoteSize = new(280, 90);
+    private static readonly Vector2 NoteSize = new(Theme.PopupWidth, 90);
 
     private PersonRow? friend;
     private string note = string.Empty;
@@ -62,10 +62,7 @@ internal sealed class FriendEditor(Configuration config, FriendStore store)
 
     private void DrawFields(PersonRow row)
     {
-        ImGui.TextColored(Theme.Bright, row.Name);
-        ImGui.SameLine();
-        ImGui.TextColored(Theme.Muted, row.HomeWorld);
-
+        Theme.PopupTitle(row.Name, row.HomeWorld);
         this.changed |= Theme.TextBox("##note", "Click to write a note only you can see.", ref this.note, MaxNoteLength, NoteSize * ImGuiHelpers.GlobalScale);
 
         var picked = this.color ?? Theme.Bright;

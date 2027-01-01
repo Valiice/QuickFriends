@@ -51,7 +51,7 @@ public sealed unsafe class StatusChecker : IDisposable
     {
         var wasWaiting = this.waiting is not null;
         this.Stop();
-        if (!FriendStore.ListReady)
+        if (!this.config.ExtraRequests || !FriendStore.ListReady)
             return;
 
         var friends = ReadFriends();
@@ -69,11 +69,17 @@ public sealed unsafe class StatusChecker : IDisposable
             this.Start();
     }
 
-    public bool StartGroupCheck() => this.config.CheckUnknown && this.groupCheck.StartOncePerLogin();
+    public bool StartGroupCheck()
+    {
+        if ((this.config.ExtraRequests && !this.config.CheckUnknown) || !this.groupCheck.StartOncePerLogin())
+            return false;
+        this.replyHook.Enable();
+        return true;
+    }
 
     public void AskHeard(HeardFriends heard, bool isFresh)
     {
-        if (!this.config.CheckUnknown || !FriendStore.ListReady)
+        if (!this.config.LooksUpFriends || !FriendStore.ListReady)
             return;
 
         var inGroups = GroupCheck.ReadQueue(out _);
@@ -87,7 +93,7 @@ public sealed unsafe class StatusChecker : IDisposable
 
     public void StartUnknown()
     {
-        if (!this.config.CheckUnknown || !FriendStore.ListReady || (this.Schedule.Running && this.isFullCheck))
+        if (!this.config.LooksUpFriends || !FriendStore.ListReady || (this.Schedule.Running && this.isFullCheck))
             return;
 
         var friends = ReadFriends();
@@ -105,7 +111,7 @@ public sealed unsafe class StatusChecker : IDisposable
     public void Ask(ulong contentId)
     {
         var wasRunning = this.Schedule.Running;
-        this.Schedule.Ask(contentId);
+        this.Schedule.Ask(contentId, mayRepeat: this.config.ExtraRequests);
         if (wasRunning)
             return;
         this.isFullCheck = false;

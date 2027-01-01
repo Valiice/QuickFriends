@@ -26,6 +26,8 @@ internal static class Theme
     public static readonly Vector4 Violet = new(0.62f, 0.6f, 0.94f, 1f);
     public static readonly Vector4 Green = new(0.42f, 0.83f, 0.56f, 1f);
 
+    public const float PopupWidth = 280;
+
     public const string DiscordLink = "https://discord.gg/bvsj3ZDWpF";
     public static readonly Vector4 Discord = new(0.345f, 0.396f, 0.949f, 1f);
 
@@ -257,21 +259,30 @@ internal static class Theme
         ImGui.GetWindowDrawList().AddLine(new Vector2(left, y), new Vector2(left + ImGui.GetContentRegionAvail().X, y), ImGui.GetColorU32(Line));
     }
 
-    public static bool PrimaryButton(string label)
+    public static void PopupTitle(string title, string detail)
+    {
+        ImGui.TextColored(Bright, title);
+        ImGui.SameLine();
+        ImGui.TextColored(Muted, detail);
+    }
+
+    public static Vector2 HalfPopupButton => new(((PopupWidth * ImGuiHelpers.GlobalScale) - ImGui.GetStyle().ItemSpacing.X) / 2, 0);
+
+    public static bool PrimaryButton(string label, Vector2 size = default)
     {
         ImGui.PushStyleColor(ImGuiCol.Button, Amber);
         ImGui.PushStyleColor(ImGuiCol.ButtonHovered, PrimaryHovered);
         ImGui.PushStyleColor(ImGuiCol.ButtonActive, PrimaryPressed);
         ImGui.PushStyleColor(ImGuiCol.Text, Background);
-        var clicked = ImGui.Button(label);
+        var clicked = ImGui.Button(label, size);
         ImGui.PopStyleColor(4);
         return clicked;
     }
 
-    public static bool DangerButton(string label)
+    public static bool DangerButton(string label, Vector2 size = default)
     {
         ImGui.PushStyleColor(ImGuiCol.Text, Red);
-        var clicked = ImGui.Button(label);
+        var clicked = ImGui.Button(label, size);
         ImGui.PopStyleColor();
         return clicked;
     }

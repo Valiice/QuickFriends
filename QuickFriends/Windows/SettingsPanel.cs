@@ -1,9 +1,10 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
+using Dalamud.Interface.Utility.Raii;
 
 namespace QuickFriends.Windows;
 
-internal sealed class SettingsPanel(Configuration config, FriendStore store, Hotkey hotkey, BackgroundCheck background)
+internal sealed class SettingsPanel(Configuration config, FriendStore store, Hotkey hotkey, BackgroundCheck background, Action extraRequestsChanged)
 {
     private const VirtualKey FirstKeyboardKey = VirtualKey.BACK;
 
@@ -16,10 +17,15 @@ internal sealed class SettingsPanel(Configuration config, FriendStore store, Hot
     {
         using var panel = new Theme.Panel(Theme.Muted, Theme.Track, width);
         ImGui.TextColored(Theme.Bright, "Friend list");
-        this.Toggle("Load the whole list at once", config.FastLoading, value => config.FastLoading = value, "Asks for every page together instead of one after another. The normal game never does this.");
-        this.Toggle("Look up friends with an unknown status", config.CheckUnknown, value => config.CheckUnknown = value, "Starts by itself when you open the list, and asks the server about one friend every 3 seconds.\nThe first time after you log in, the game asks about ten friends every 10 seconds.\nA friend on another world who sends you a tell, or whom another plugin names in chat, is checked too.\nOff leaves it to the Check other worlds button.");
+        this.Toggle("Send more requests than the game does", config.ExtraRequests, this.SetExtraRequests, "Loads the whole list at once and checks friends on other worlds for you.\nOff keeps to what the game itself does: one page at a time, its own check after you log in,\nand one friend when you click the refresh button on their row.\nThe list still loads again after a cross-world duty and when a friend request changes,\nand every 30 minutes unless you turn that off too.");
+        using (ImRaii.PushIndent())
+        using (ImRaii.Disabled(!config.ExtraRequests))
+        {
+            this.Toggle("Look up friends with an unknown status", config.CheckUnknown, value => config.CheckUnknown = value, "Starts by itself when you open the list, and asks the server about one friend every 3 seconds.\nThe first time after you log in, the game asks about ten friends every 10 seconds.\nA friend on another world who sends you a tell, or whom another plugin names in chat, is checked too.\nOff leaves it to the Check other worlds button.");
+        }
+
         this.Toggle("Show when offline friends were last seen", config.ShowLastSeen, value => config.ShowLastSeen = value, "The last time QuickFriends itself saw them online. They may have been online since then.\nIt sees friends when the list loads, when it checks them, when they send you a tell,\nand when a friend in your Free Company logs in or out.");
-        this.Toggle("Check friends every 30 minutes, also when closed", config.CheckInBackground, this.SetBackground, "Loads the list and checks other worlds in the background, so last seen times are more accurate.\nIt waits while you are in a duty or a cutscene. Checks also keep going when you close the window.");
+        this.Toggle("Check friends every 30 minutes, also when closed", config.CheckInBackground, this.SetBackground, "Loads the list and checks other worlds in the background, so last seen times are more accurate.\nIt waits while you are in a duty or a cutscene. Checks also keep going when you close the window.\nWithout extra requests it only loads the list, which does not show who is online on other worlds.");
         this.Toggle("Show colors and notes in the game's friend list", config.ExtrasInGameList, value => config.ExtrasInGameList = value);
         this.DrawImport();
 
@@ -30,6 +36,12 @@ internal sealed class SettingsPanel(Configuration config, FriendStore store, Hot
         Heading("Window and support");
         this.Toggle("Show Support and Discord buttons", config.ShowHeaderLinks, value => config.ShowHeaderLinks = value);
         this.Toggle("Debug trace", config.DebugTrace, value => config.DebugTrace = Diagnostics.Enabled = value, "Records what the plugin sees and decides, for troubleshooting.", Diagnostics.TracePath);
+    }
+
+    private void SetExtraRequests(bool enabled)
+    {
+        config.ExtraRequests = enabled;
+        extraRequestsChanged();
     }
 
     private void SetBackground(bool enabled)
@@ -65,7 +77,7 @@ internal sealed class SettingsPanel(Configuration config, FriendStore store, Hot
             config.Save();
         }
 
-        if (hint is null || !ImGui.IsItemHovered())
+        if (hint is null || !ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             return;
         ImGui.BeginTooltip();
         ImGui.TextUnformatted(hint);

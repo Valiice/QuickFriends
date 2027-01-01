@@ -10,6 +10,8 @@ internal sealed unsafe class FriendStore
     private const int ListReadyOffset = 0xC8;
     private const uint FriendshipMask = 0xF0;
     private const uint FriendshipAccepted = 0x10;
+    private const uint FriendshipSent = 0x20;
+    private const uint FriendshipReceived = 0x30;
     private const int SecondsPerMinute = 60;
 
     private readonly Configuration config;
@@ -40,6 +42,8 @@ internal sealed unsafe class FriendStore
     public static bool IsGrouped(in CharacterData friend) => (int)friend.Group > 0;
 
     public static bool IsAccepted(in CharacterData friend) => (friend.ExtraFlags & FriendshipMask) == FriendshipAccepted;
+
+    public static bool IsRequest(in CharacterData friend) => (friend.ExtraFlags & FriendshipMask) == FriendshipReceived;
 
     public void Update()
     {
@@ -105,9 +109,15 @@ internal sealed unsafe class FriendStore
 
     private PersonRow ToRow(in CharacterData friend, int level, ReadOnlySpan<int> since, Surroundings here, long now)
     {
-        var situation = RowBuilder.Situation(friend, here) with { IsFriend = true, Pending = !IsAccepted(friend) };
+        var accepted = IsAccepted(friend);
+        var received = IsRequest(friend);
+        var situation = RowBuilder.Situation(friend, here) with { IsFriend = true, Pending = !accepted, CanAnswer = received && FriendRequests.CanAnswer, HasName = friend.Name[0] != 0 };
         var row = this.builder.BuildFriend(friend, PersonActions.For(situation), level);
-        var seenAt = this.config.ShowLastSeen && !row.Online ? this.config.SeenOnline.GetValueOrDefault(friend.ContentId) : 0;
+        if (received)
+            row = row with { Place = "Wants to be your friend", OnOtherWorld = false, WantsToBeFriends = true };
+        else if ((friend.ExtraFlags & FriendshipMask) == FriendshipSent)
+            row = row with { Place = "Waiting for their answer", OnOtherWorld = false };
+        var seenAt = this.config.ShowLastSeen && accepted && !row.Online ? this.config.SeenOnline.GetValueOrDefault(friend.ContentId) : 0;
         return row with
         {
             Group = Math.Max((int)friend.Group, 0),
