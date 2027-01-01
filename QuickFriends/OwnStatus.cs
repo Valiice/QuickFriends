@@ -15,7 +15,7 @@ internal sealed unsafe class OwnStatus
     private readonly byte[] lastComment = new byte[MaxCommentBytes + 1];
 
     // The game sends status, languages and comment together, so none of them may go out before it knows all three.
-    public static bool IsReady => Mask != 0 && !InfoModule.Instance()->IsInCrossWorldDuty();
+    public static bool IsReady => Mask != 0 && !GameActions.IsInCrossWorldDuty;
 
     public static bool CanChangeProfile => !GameActions.IsInDuty;
 

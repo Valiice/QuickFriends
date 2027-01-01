@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
@@ -25,6 +26,8 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
     private readonly CachedText<(int Done, int Total, int SecondsLeft, bool IsSlow)> progressText = new(k => StatusText.Progress(k.Done, k.Total, k.SecondsLeft, k.IsSlow));
     private readonly CachedText<(int Total, int Unanswered)> finishedText = new(k => StatusText.Finished(k.Total, k.Unanswered));
 
+    private bool reloadAfterDuty;
+
     public bool EditFirst { get; set; }
 
     public void SaveEdits() => this.editor.Save();
@@ -34,18 +37,31 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
         // Asking for the list empties the game's own copy, so read that first.
         store.Update();
         PageLoader.Refresh();
+        this.reloadAfterDuty = false;
     }
 
     public void Draw()
     {
         store.Update();
+        var inDuty = GameActions.IsInCrossWorldDuty;
+        if (inDuty)
+            this.reloadAfterDuty = true;
+        else if (this.reloadAfterDuty && !Services.Condition[ConditionFlag.BetweenAreas])
+            this.Refresh();
         this.DrawFilters();
         ImGui.Spacing();
         var footer = Theme.FooterHeight;
-        this.table.Draw(store.Visible, Math.Max(ImGui.GetContentRegionAvail().Y - footer, footer), store.All.Count == 0 ? "No friends to show yet." : "Nobody matches your filters.");
+        this.table.Draw(store.Visible, Math.Max(ImGui.GetContentRegionAvail().Y - footer, footer), WhenEmpty(store.All.Count, inDuty), canAct: !inDuty);
         ImGui.Spacing();
-        this.DrawFooter();
+        this.DrawFooter(inDuty);
         this.DrawEditor();
+    }
+
+    private static string WhenEmpty(int friends, bool inDuty)
+    {
+        if (friends > 0)
+            return "Nobody matches your filters.";
+        return inDuty ? "The game has no friend list in this duty." : "No friends to show yet.";
     }
 
     private static void Run(StatusChecker? checks, PersonAction action, PersonRow friend)
@@ -153,11 +169,17 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
         return false;
     }
 
-    private void DrawFooter()
+    private void DrawFooter(bool inDuty)
     {
         ImGui.AlignTextToFramePadding();
         ImGui.TextColored(Theme.Muted, this.loadedText.For((store.All.Count, loader()?.Last?.Milliseconds ?? 0)));
         ImGui.SameLine();
+        if (inDuty)
+        {
+            Theme.Pill("not updated in this duty", Theme.Amber, "The game does not share your friend list in a cross-world duty. This is how it looked before, and it loads again when you leave.", ImGui.GetFrameHeight());
+            return;
+        }
+
         if (!GameVersion.IsTested)
         {
             Theme.Pill("waiting for an update", Theme.Amber, "Fast loading and checking other worlds are off until QuickFriends is checked against the new game version.", ImGui.GetFrameHeight());

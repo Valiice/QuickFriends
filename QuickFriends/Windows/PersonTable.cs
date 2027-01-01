@@ -60,11 +60,13 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<Pe
 
     private readonly CachedText<long> seenText = new(seen => $"Last seen by QuickFriends: {DateTimeOffset.FromUnixTimeSeconds(seen).LocalDateTime:g}");
     private bool scrolls;
+    private bool canAct;
 
     public PersonRow? Clicked { get; private set; }
 
-    public void Draw(IReadOnlyList<PersonRow> people, float height, string whenEmpty = "")
+    public void Draw(IReadOnlyList<PersonRow> people, float height, string whenEmpty = "", bool canAct = true)
     {
+        this.canAct = canAct;
         this.Clicked = null;
         using var area = new Theme.ScrollMargin(this.scrolls);
         if (people.Count == 0)
@@ -123,6 +125,7 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<Pe
 
     private void DrawButtons(PersonRow person)
     {
+        using var off = this.canAct ? null : ImRaii.Disabled();
         for (var slot = 0; slot < slots.Length; slot++)
         {
             if (slot > 0)
@@ -210,7 +213,7 @@ internal sealed class PersonTable(string id, PersonTable.Slot[] slots, Action<Pe
         ImGui.SetCursorPos(start);
         if (clicked && areFriends)
             this.Clicked = person;
-        else if (clicked || rightClicked)
+        else if (this.canAct && (clicked || rightClicked))
             openMenu(person);
     }
 

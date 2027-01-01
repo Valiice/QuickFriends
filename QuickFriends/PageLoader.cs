@@ -54,7 +54,7 @@ public sealed unsafe class PageLoader : IDisposable
 
     public bool Loading => this.load is { Finished: false };
 
-    public static bool Refresh() => Services.PlayerState.IsLoaded && InfoProxyFriendList.Instance()->RequestData();
+    public static bool Refresh() => Services.PlayerState.IsLoaded && !GameActions.IsInCrossWorldDuty && InfoProxyFriendList.Instance()->RequestData();
 
     public void Dispose()
     {
