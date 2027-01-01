@@ -78,6 +78,18 @@ internal sealed class MainWindow : Window
 
     public void SaveEdits() => this.friends.SaveEdits();
 
+    public void ShowFriends()
+    {
+        if (this.IsMinimized)
+            this.ToggleMinimized();
+        if (this.ShowSettings)
+            this.ToggleSettings();
+        if (!this.IsOpen)
+            this.IsOpen = true;
+        else if (this.tab != MainTab.Friends)
+            this.Tab = MainTab.Friends;
+    }
+
     public void ToggleMinimized()
     {
         this.IsMinimized = !this.IsMinimized;

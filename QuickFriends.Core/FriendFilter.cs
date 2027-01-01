@@ -34,7 +34,7 @@ public sealed class FriendFilter
         visible.Clear();
         foreach (var friend in all)
         {
-            if ((this.Groups & (1 << friend.Group)) != 0 && Matches(friend, search))
+            if ((friend.WantsToBeFriends || (this.Groups & (1 << friend.Group)) != 0) && Matches(friend, search))
                 visible.Add(friend);
         }
 
@@ -55,6 +55,8 @@ public sealed class FriendFilter
 
     private int Compare(PersonRow a, PersonRow b)
     {
+        if (a.WantsToBeFriends != b.WantsToBeFriends)
+            return a.WantsToBeFriends ? -1 : 1;
         if (this.OnlineFirst && a.Online != b.Online)
             return a.Online ? -1 : 1;
         if (this.GroupsFirst && a.Group != b.Group)

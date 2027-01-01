@@ -22,22 +22,25 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
 
     private readonly PersonTable table = new("friends", PersonTable.FriendButtons, (action, friend) => Run(checker(), action, friend), friend => menu.Open(PersonList.Friends, friend.ContentId), areFriends: true, friend => checker()?.Schedule.IsAsking(friend.ContentId) == true);
     private readonly FriendEditor editor = new(config, store);
+    private readonly RequestPrompt request = new(friend => menu.Open(PersonList.Friends, friend.ContentId));
     private readonly CachedText<(int Friends, long Milliseconds)> loadedText = new(k => StatusText.Loaded(k.Friends, k.Milliseconds));
     private readonly CachedText<(int Done, int Total, int SecondsLeft, bool IsSlow)> progressText = new(k => StatusText.Progress(k.Done, k.Total, k.SecondsLeft, k.IsSlow));
     private readonly CachedText<(int Total, int Unanswered)> finishedText = new(k => StatusText.Finished(k.Total, k.Unanswered));
 
-    private bool reloadAfterDuty;
+    private bool outdated;
 
     public bool EditFirst { get; set; }
 
     public void SaveEdits() => this.editor.Save();
+
+    public void ReloadSoon() => this.outdated = true;
 
     public void Refresh()
     {
         // Asking for the list empties the game's own copy, so read that first.
         store.Update();
         PageLoader.Refresh();
-        this.reloadAfterDuty = false;
+        this.outdated = false;
     }
 
     public void Draw()
@@ -45,8 +48,8 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
         store.Update();
         var inDuty = GameActions.IsInCrossWorldDuty;
         if (inDuty)
-            this.reloadAfterDuty = true;
-        else if (this.reloadAfterDuty && !Services.Condition[ConditionFlag.BetweenAreas])
+            this.outdated = true;
+        else if (this.outdated && !Services.Condition[ConditionFlag.BetweenAreas])
             this.Refresh();
         this.DrawFilters();
         ImGui.Spacing();
@@ -77,9 +80,18 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
         if (this.EditFirst && store.Visible.Count > 0)
             this.editor.Open(store.Visible[0]);
         else if (this.table.Clicked is { } friend)
-            this.editor.Open(friend);
+            this.OpenRow(friend);
         this.EditFirst = false;
         this.editor.Draw();
+        this.request.Draw();
+    }
+
+    private void OpenRow(PersonRow friend)
+    {
+        if ((friend.Actions & PersonAction.Answer) != 0)
+            this.request.Open(friend);
+        else
+            this.editor.Open(friend);
     }
 
     private void DrawFilters()
@@ -191,13 +203,15 @@ internal sealed class FriendsTab(Configuration config, FriendStore store, Func<P
         var schedule = checks.Schedule;
         if (!schedule.Running)
         {
-            using (ImRaii.Disabled(!FriendStore.ListReady))
+            using (ImRaii.Disabled(!config.ExtraRequests || !FriendStore.ListReady))
             {
                 if (ImGui.Button("Check other worlds"))
                     checks.Start();
             }
 
-            if (ImGui.IsItemHovered())
+            if (!config.ExtraRequests && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                ImGui.SetTooltip("This sends more requests than the game does, and you turned that off in the settings.");
+            else if (ImGui.IsItemHovered())
                 ImGui.SetTooltip("Checks every friend on another world, unknown ones first and ten every 10 seconds.");
             if (schedule.Total > 0)
             {

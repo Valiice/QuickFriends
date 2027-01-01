@@ -30,7 +30,7 @@ internal sealed unsafe class ChatWatcher : IDisposable
         var isFromPlugin = message.LogKind is XivChatType.Debug or XivChatType.Echo;
         var isTell = message.LogKind == XivChatType.TellIncoming;
         var isLogin = message.LogKind == XivChatType.FreeCompanyLoginLogout;
-        var mayCheck = (isFromPlugin || isTell) && this.config.CheckUnknown;
+        var mayCheck = (isFromPlugin || isTell) && this.config.LooksUpFriends;
         var isOnline = (isTell || isLogin) && this.config.ShowLastSeen;
         if (!mayCheck && !isOnline)
             return;

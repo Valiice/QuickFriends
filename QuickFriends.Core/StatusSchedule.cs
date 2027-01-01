@@ -162,7 +162,7 @@ public sealed class StatusSchedule
         return this.open;
     }
 
-    public void Ask(ulong contentId)
+    public void Ask(ulong contentId, bool mayRepeat = true)
     {
         if (this.IsAsking(contentId))
             return;
@@ -176,6 +176,8 @@ public sealed class StatusSchedule
             this.Stop();
         if (!this.TakeOut(contentId))
             this.Total++;
+        if (!mayRepeat)
+            this.retried.Add(contentId);
         this.urgent.Add(contentId);
     }
 

@@ -1,4 +1,8 @@
 using Dalamud.Game.ClientState.Keys;
+using FFXIVClientStructs.FFXIV.Client.System.String;
+using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.FFXIV.Client.UI.Shell;
 using QuickFriends.Core;
 using QuickFriends.Windows;
 
@@ -14,7 +18,7 @@ public sealed partial class Plugin
             {
                 gameVersion = GameVersion.Current,
                 tested = GameVersion.IsTested,
-                fastLoading = this.config.FastLoading,
+                extraRequests = this.config.ExtraRequests,
                 loading = this.loader?.Loading,
                 last = this.loader?.Last,
                 fellBack = this.loader?.FellBack,
@@ -24,6 +28,8 @@ public sealed partial class Plugin
                 total = this.checker?.Schedule.Total,
                 unanswered = this.checker?.Schedule.Unanswered,
                 friends = this.store.All.Count,
+                friendRequests = this.store.All.Count(friend => friend.WantsToBeFriends),
+                canAnswerRequests = FriendRequests.CanAnswer,
                 visible = this.store.Visible.Count,
                 fingerprint = this.store.All.Aggregate(0ul, (sum, friend) => sum + friend.ContentId).GetHashCode(),
                 actions = this.store.Visible.Select(friend => friend.Actions.ToString()).ToArray(),
@@ -63,8 +69,8 @@ public sealed partial class Plugin
             new Dictionary<string, Action>
             {
                 ["refresh"] = () => PageLoader.Refresh(),
-                ["fast-on"] = () => this.config.FastLoading = true,
-                ["fast-off"] = () => this.config.FastLoading = false,
+                ["extra-on"] = () => this.SetExtraRequests(true),
+                ["extra-off"] = () => this.SetExtraRequests(false),
                 ["forget-count"] = this.config.FriendCounts.Clear,
                 ["background-on"] = () => this.SetBackground(true),
                 ["background-off"] = () => this.SetBackground(false),
@@ -76,6 +82,10 @@ public sealed partial class Plugin
                 ["close"] = () => this.mainWindow.IsOpen = false,
                 ["settings"] = this.mainWindow.ToggleSettings,
                 ["minimize"] = this.mainWindow.ToggleMinimized,
+                ["fake-request"] = this.FakeRequest,
+                ["fake-request-friend"] = this.FakeRequestFromFriend,
+                ["friend-list-command"] = () => RunFriendListCommand(clicked: false),
+                ["click-notification"] = () => RunFriendListCommand(clicked: true),
                 ["edit-first"] = () => this.friends.EditFirst = true,
                 ["replace-on"] = () => this.SetReplace(true),
                 ["press-friend-list"] = ListReplacer.PressFriendList,
@@ -105,6 +115,39 @@ public sealed partial class Plugin
             });
     }
 
+    private static unsafe void RunFriendListCommand(bool clicked)
+    {
+        if (clicked)
+            *((byte*)AgentFriendlist.Instance() + ListReplacer.RequestClickedOffset) = 1;
+        using var command = new Utf8String("/flist");
+        RaptureShellModule.Instance()->ExecuteCommandInner(&command, UIModule.Instance());
+    }
+
+    // Nobody in the game's list has this id, so answering it never sends anything.
+    private void FakeRequest()
+    {
+        ((List<PersonRow>)this.store.All).Add(new PersonRow
+        {
+            ContentId = 1,
+            Name = "Example Sender",
+            HomeWorld = "Ragnarok",
+            Place = "Wants to be your friend",
+            WantsToBeFriends = true,
+            Actions = PersonAction.Answer | PersonAction.Accept,
+        });
+        this.store.FilterChanged();
+    }
+
+    // A real friend, so the game has a menu for them. Answering sends nothing, the game's own list says they are no request.
+    private void FakeRequestFromFriend()
+    {
+        var friends = (List<PersonRow>)this.store.All;
+        var id = this.store.Visible[0].ContentId;
+        var index = friends.FindIndex(friend => friend.ContentId == id);
+        friends[index] = friends[index] with { Place = "Wants to be your friend", WantsToBeFriends = true, Actions = PersonAction.Answer | PersonAction.Accept };
+        this.store.FilterChanged();
+    }
+
     private void SetHotkey(VirtualKey key)
     {
         this.config.Hotkey = key;
@@ -122,6 +165,13 @@ public sealed partial class Plugin
         if (color is { } own)
             this.config.Colors[id] = own;
         this.store.NotesOrColorsChanged();
+    }
+
+    private void SetExtraRequests(bool enabled)
+    {
+        this.config.ExtraRequests = enabled;
+        this.config.Save();
+        this.ExtraRequestsChanged();
     }
 
     private void SetBackground(bool enabled)
