@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2 (2027-01-01)
+- New: Accept or decline friend requests. They are always at the top of the list.
+- New: One setting to turn off everything that sends more requests than the game does.
+- Improved: The check every 30 minutes is now on by default, unless you already had that setting.
+- Fixed: Clicking a friend request notification no longer closes QuickFriends if it was already open.
+
 ## 1.1.1 (2027-01-01)
 - Fixed: Right click menu entries did nothing with Gaolbreak installed.
 - Fixed: Your friends disappeared from the list inside cross-world duties.
