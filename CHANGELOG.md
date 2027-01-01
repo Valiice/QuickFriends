@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2027-01-01)
+- Fixed: Right click menu entries did nothing with Gaolbreak installed.
+- Fixed: Your friends disappeared from the list inside cross-world duties.
+
 ## 1.1.0 (2027-01-01)
 - New: See when offline friends were last online.
 - New: Optional check of all friends every 30 minutes, also with the window closed.
