@@ -16,6 +16,9 @@ internal static unsafe class GameActions
     public static bool IsInDuty =>
         Services.Condition[ConditionFlag.BoundByDuty] || Services.Condition[ConditionFlag.BoundByDuty56] || Services.Condition[ConditionFlag.BoundByDuty95];
 
+    // The game has no friend list there: asking for it only empties the copy it had.
+    public static bool IsInCrossWorldDuty => InfoModule.Instance()->IsInCrossWorldDuty();
+
     public static void Run(PersonAction action, PersonRow row)
     {
         var person = (action & PartyActions) == 0 ? Find(row.ContentId) : InfoProxyPartyMember.Instance()->GetEntryByContentId(row.ContentId);

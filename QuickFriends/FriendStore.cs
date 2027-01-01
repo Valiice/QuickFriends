@@ -43,7 +43,7 @@ internal sealed unsafe class FriendStore
 
     public void Update()
     {
-        if (this.changes.IsDue())
+        if (this.changes.IsDue() && !GameActions.IsInCrossWorldDuty)
             this.CheckFriends();
 
         if (!this.filterOutdated)
@@ -85,6 +85,9 @@ internal sealed unsafe class FriendStore
 
         this.requestAtLogout = null;
         var friends = proxy->CharDataSpan;
+        // After a cross-world duty the game's copy stays empty until the list is asked for again.
+        if (friends.Length == 0 && this.all.Count > 1)
+            return;
         var here = Surroundings.Now();
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var lastSeenText = this.config.ShowLastSeen ? now / SecondsPerMinute : 0;

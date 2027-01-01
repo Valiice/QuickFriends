@@ -37,6 +37,7 @@ public sealed partial class Plugin
                 searchLevels = this.search.Results.Select(player => player.Level).ToArray(),
                 searchActions = this.search.Results.Select(player => player.Actions.ToString()).ToArray(),
                 ownStatusReady = OwnStatus.IsReady,
+                crossWorldDuty = GameActions.IsInCrossWorldDuty,
                 typing = Hotkey.IsTyping,
                 gameListTooltips = NativeList.Tooltips(),
                 notes = this.config.Notes.Count,
